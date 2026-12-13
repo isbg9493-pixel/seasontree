@@ -6,13 +6,15 @@
  *   → 그 계절 모양 오너먼트로 나무에 걸리고 TV에도 바로 나타난다
  *   오너먼트를 누르면 갤러리 액자로 크게(큰 그림은 이때만 불러옴). 내 것이면 한 줄 고치기·빼기
  *   지난 계절 탭: 보기만(올리기·고치기 막힘)
+ *   🏠 내 집 미술관(계절과 상관없이 고정): 🎨 작품은 내 집 벽에 걸리고, [🖼️ 광장에도 전시]하면 나무 둘레 이젤에도 걸린다.
+ *      3D 에서는 집을 누르면 집 안으로(친구 집도 구경), 2D·작은 기기는 액자 격자 창으로
  *
  * 이 기기에 기억하는 것: st_c(학급 코드), st_me_{코드}(내 번호), st_2d(2D로 보기)
  * 비밀번호 방식은 xmas-tree 와 같다: try → keys(처음만) → claim (규칙이 try===keys 확인)
  */
 'use strict';
 
-var S = { c: '', meta: null, roster: {}, claim: {}, items: {}, me: '', cur: 'spring', view: 'spring', offs: [], t3: null, t3load: null, seen: {}, dayT: 0 };
+var S = { c: '', meta: null, roster: {}, claim: {}, items: {}, home: {}, me: '', cur: 'spring', view: 'spring', offs: [], t3: null, t3load: null, seen: {}, dayT: 0 };
 var app = function () { return $('app'); };
 
 fbReady.then(start, fbFail);
@@ -50,13 +52,17 @@ function openClass(c) {
       if (S.view === was || !S.me) S.view = S.cur;   // 지금 계절을 보던 중이면 새 계절로 따라간다
       refresh();
     }));
-    S.offs.push(FB.on('classes/' + c + '/roster', function (r) { S.roster = r || {}; refresh(); }));
+    S.offs.push(FB.on('classes/' + c + '/roster', function (r) { S.roster = r || {}; refresh(); renderVillage(); }));
     S.offs.push(FB.on('classes/' + c + '/claim', function (cl) {
       S.claim = cl || {};
       // 다른 기기가 내 이름을 비밀번호로 다시 가져가면 이 기기는 나간다
       if (S.me && S.claim[S.me] !== FB.uid) { var was = S.me; S.me = ''; store('st_me_' + S.c, null); showNames('다른 기기에서 ' + (S.roster[was] ? S.roster[was].n : '') + ' 이름으로 들어갔어요. 이 기기에서 다시 하려면 비밀번호를 넣어 주세요.'); return; }
       refresh();
     }));
+    S.offs.push(FB.on('classes/' + c + '/home', function (h) {
+      S.home = h || {};
+      if (S.me) { renderVillage(); renderActs(); renderMine(); }
+    }, function () { S.home = {}; }));
     S.offs.push(FB.on('classes/' + c + '/items', function (it) {
       S.items = it || {};
       if (S.me) { drawTree(true); renderActs(); renderMine(); renderTabs(); }
@@ -151,6 +157,7 @@ function askKey(no, forceMode) {
 /* ───────── 3. 나무 화면 ───────── */
 function myName() { return S.roster[S.me] ? S.roster[S.me].n : ''; }
 function isOpen() { return S.meta && S.meta.open === true && S.meta.locked !== true; }
+function hlim() { var L = S.meta && S.meta.hlim; return typeof L === 'number' ? L : HLIM_DEFAULT; }
 function lim() { var L = S.meta && S.meta.lim; return typeof L === 'number' ? L : LIM_DEFAULT; }
 function seasonItems(s) { return (S.items && S.items[s]) || {}; }
 function myIds(s) { var it = seasonItems(s); return itemOrder(it, { all: true }).filter(function (id) { return it[id].no === S.me; }); }
@@ -209,9 +216,17 @@ function drawTree(animate) {
     S.t3load = import('./tree3d.js?v=' + (window.APP_V || '')).then(function (m) {
       S.t3load = null; if (!$('stage') || !want3D()) return;
       st.innerHTML = '';
-      try { S.t3 = m.createTree3D(st, { season: S.view, onPick: pick }); }
+      try {
+        S.t3 = m.createTree3D(st, {
+          season: S.view, onPick: pick,
+          onHouse: function (no) { goHouse(no); },
+          onArt: function (no, id) { pickArt(no, id); },
+          getBig: function (no, id) { return FB.get('classes/' + S.c + '/hbig/' + no + '/' + id); }
+        });
+      }
       catch (e) { console.warn('3D 실패 → 2D', e); store('st_2d', true); drawTree(false); renderHead(); return; }
       S.t3.setItems(seasonItems(S.view), { animate: false });
+      renderVillage();
     }, function (e) { S.t3load = null; console.warn('3D 못 불러옴 → 2D', e); store('st_2d', true); drawTree(false); renderHead(); });
   } else {
     tree2D(st, S.view, items, { onPick: pick, mine: S.me });
@@ -219,13 +234,15 @@ function drawTree(animate) {
 }
 function renderActs() {
   var box = $('acts'); if (!box) return;
-  if (S.view !== S.cur) { box.innerHTML = '<p class="hint">🍂 지난 계절 나무예요. 보기만 할 수 있어요. <button class="btn sm soft" id="toNow">' + SEASONS[S.cur].ico + ' 지금 계절로</button></p>'; $('toNow').onclick = function () { S.view = S.cur; refresh(); }; return; }
+  if (S.view !== S.cur) { box.innerHTML = '<p class="hint">🍂 지난 계절 나무예요. 보기만 할 수 있어요. <button class="btn sm soft" id="toNow">' + SEASONS[S.cur].ico + ' 지금 계절로</button></p>' + visitBtns(); $('toNow').onclick = function () { S.view = S.cur; refresh(); }; wireVisit(); return; }
   var n = myIds(S.cur).length, L = lim(), Z = SEASONS[S.cur];
-  if (!isOpen()) { box.innerHTML = '<p class="hint">' + (S.meta && S.meta.locked ? '🔒 지금은 감상 시간이에요. 나무를 구경해 보세요.' : '⏸ 선생님이 올리기를 잠시 닫았어요.') + '</p>'; return; }
-  box.innerHTML = '<button class="btn soft big" id="addP">📷 사진 올리기</button><button class="btn big art" id="addA">🎨 작품 올리기</button>' +
-    '<span class="cnt">내 ' + Z.orn + ' <b>' + n + '</b> / ' + L + '</span>';
+  if (!isOpen()) { box.innerHTML = '<p class="hint">' + (S.meta && S.meta.locked ? '🔒 지금은 감상 시간이에요. 나무를 구경해 보세요.' : '⏸ 선생님이 올리기를 잠시 닫았어요.') + '</p>' + visitBtns(); wireVisit(); return; }
+  var hn = homeWorks(S.home, S.me, true).length;
+  box.innerHTML = '<button class="btn soft big" id="addP">📷 사진 → ' + Z.ico + ' 나무</button><button class="btn big art" id="addA">🎨 작품 → 🏠 내 집</button>' +
+    '<span class="cnt">' + Z.orn + ' <b>' + n + '</b>/' + L + ' · 🏠 <b>' + hn + '</b>/' + hlim() + '</span>';
   $('addP').onclick = function () { compose('photo'); };
-  $('addA').onclick = function () { compose('art'); };
+  $('addA').onclick = function () { composeArt(); };
+  box.insertAdjacentHTML('beforeend', visitBtns()); wireVisit();
 }
 function renderMine() {
   var box = $('mine'); if (!box) return;
@@ -236,6 +253,12 @@ function renderMine() {
     }).join('') + '</div>' : '<p class="muted">아직 없어요. ' + (S.view === S.cur ? '위의 단추로 첫 사진을 걸어 보세요!' : '') + '</p>');
   box.querySelectorAll('img[data-th]').forEach(function (im) { var id = im.dataset.th; ornDataURL(S.view, it[id].th).then(function (u) { im.src = u; }); });
   box.querySelectorAll('.mi').forEach(function (b) { b.onclick = function () { pick(b.dataset.id); if (S.t3) S.t3.focus(b.dataset.id); }; });
+  // 🏠 내 집 작품 (계절과 상관없이)
+  var hw = homeWorks(S.home, S.me, true);
+  box.insertAdjacentHTML('beforeend', '<h2 style="margin-top:18px">🏠 내 집 미술관 <small class="muted">' + hw.length + ' / ' + hlim() + '</small></h2>' +
+    galleryHTML(hw, { badge: true, empty: '아직 없어요. [🎨 작품 → 🏠 내 집]으로 첫 작품을 걸어 보세요!' }));
+  box.querySelectorAll('.gfr').forEach(function (b) { b.onclick = function () { pickArt(b.dataset.no, b.dataset.id); }; });
+  hw.forEach(function (w) { if (w.hid) { var b = box.querySelector('.gfr[data-id="' + w.id + '"] b'); if (b) b.textContent = '선생님이 숨겼어요'; } });
 }
 
 /** 오너먼트를 눌렀을 때: 갤러리 액자로 크게 (내 것이면 한 줄 고치기·빼기) */
@@ -260,6 +283,117 @@ function pick(id) {
       };
     }
   });
+}
+
+/* ───────── 🏠 마을 · 집 미술관 · 🖼️ 광장 갤러리 ───────── */
+function renderVillage() { if (S.t3 && S.t3.setVillage) S.t3.setVillage(S.roster, S.home, { me: S.me }); }
+function visitBtns() {
+  return '<span class="visit"><button class="btn ghost" id="vMy">🏠 내 집 미술관</button><button class="btn ghost" id="vPlaza">🖼️ 광장 갤러리 <small>' + plazaWorks(S.home).length + '</small></button><button class="btn ghost" id="vFriends">🏘️ 친구 집 구경</button></span>';
+}
+function wireVisit() {
+  if ($('vMy')) $('vMy').onclick = function () { goHouse(S.me); };
+  if ($('vPlaza')) $('vPlaza').onclick = showPlaza;
+  if ($('vFriends')) $('vFriends').onclick = function () {
+    modal('<h3>🏘️ 친구 집 구경</h3><div class="names">' + stuNos(S.roster).map(function (no) {
+      var n = homeWorks(S.home, no).length;
+      return '<button class="nm" data-h="' + no + '"><small>' + Number(no) + (no === S.me ? ' · 나' : '') + '</small>' + esc(S.roster[no].n) + '<small>🖼️ ' + n + '</small></button>';
+    }).join('') + '</div>');
+    document.querySelectorAll('[data-h]').forEach(function (b) { b.onclick = function () { closeModal(); goHouse(b.dataset.h); }; });
+  };
+}
+/** 집 들어가기: 3D 면 집 안 미술관으로, 아니면 액자 격자 창 */
+function goHouse(no) {
+  if (!S.roster[no]) return;
+  if (S.t3 && S.t3.enterHouse) {
+    S.t3.enterHouse(no); houseBar(no);
+    var st = $('stage'); if (st && st.scrollIntoView) st.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+  var w = homeWorks(S.home, no);
+  modal('<h3>🏠 ' + esc(S.roster[no].n) + '의 미술관</h3>' + galleryHTML(w, { badge: true, empty: '아직 걸린 작품이 없어요.' }) +
+    (no === S.me && isOpen() ? '<div class="row end" style="margin-top:14px"><button class="btn art main" id="hAdd">🎨 작품 걸기</button></div>' : ''), 'framesheet');
+  document.querySelectorAll('.modal .gfr').forEach(function (b) { b.onclick = function () { pickArt(b.dataset.no, b.dataset.id); }; });
+  if ($('hAdd')) $('hAdd').onclick = composeArt;
+}
+/** 3D 집 안: 위에 '○○의 미술관 · 🚪 밖으로' 띠 */
+function houseBar(no) {
+  var st = $('stage'); if (!st) return;
+  var old = $('hbar'); if (old) old.remove();
+  var bar = document.createElement('div'); bar.id = 'hbar'; bar.className = 'hbar';
+  bar.innerHTML = '<b>🏠 ' + esc(S.roster[no] ? S.roster[no].n : '') + '의 미술관</b>' +
+    (no === S.me && isOpen() ? '<button class="btn sm main" id="hbAdd">🎨 작품 걸기</button>' : '') + '<button class="btn sm" id="hbOut">🚪 밖으로</button>';
+  st.appendChild(bar);
+  $('hbOut').onclick = function () { if (S.t3) S.t3.exitHouse(); bar.remove(); };
+  if ($('hbAdd')) $('hbAdd').onclick = composeArt;
+}
+function showPlaza() {
+  var w = plazaWorks(S.home);
+  modal('<h3>🖼️ 광장 갤러리 <small class="muted">' + w.length + '점</small></h3><p class="muted small">친구들이 함께 보고 싶어서 광장에 내놓은 작품이에요. 3D 화면에서는 나무 둘레 이젤에 걸려 있어요.</p>' +
+    galleryHTML(w, { who: true, empty: '아직 광장에 나온 작품이 없어요.' }), 'framesheet');
+  document.querySelectorAll('.modal .gfr').forEach(function (b) { b.onclick = function () { pickArt(b.dataset.no, b.dataset.id); }; });
+}
+/** 집 작품을 크게: 내 것이면 광장에 전시/내리기 · 한 줄 고치기 · 빼기 */
+function pickArt(no, id) {
+  var w = ((S.home || {})[no] || {})[id]; if (!w) return;
+  var mine = no === S.me && w.uid === FB.uid, ok = mine && isOpen() && !w.hid;
+  var acts = ok ? '<div class="row end" style="margin-top:14px"><button class="btn ' + (w.plaza ? 'ghost' : 'soft') + '" id="aPl">' + (w.plaza ? '🖼️ 광장에서 내리기' : '🖼️ 광장에도 전시') + '</button>' +
+    '<button class="btn ghost" id="aCap">✏️ 한 줄 고치기</button><button class="btn danger" id="aDel">🗑 빼기</button></div>' : '';
+  showFrame(S.c, S.cur, id, w, {
+    bigPath: 'classes/' + S.c + '/hbig/' + no + '/' + id, actions: acts,
+    bind: function () {
+      var P = 'classes/' + S.c + '/home/' + no + '/' + id;
+      if ($('aPl')) $('aPl').onclick = function () {
+        FB.set(P + '/plaza', w.plaza ? null : true).then(function () { toast(w.plaza ? '광장에서 내렸어요. 내 집에는 그대로 있어요.' : '🖼️ 광장 이젤에 걸었어요!'); closeModal(); if (!w.plaza && S.t3) { S.t3.exitHouse(); var b = $('hbar'); if (b) b.remove(); setTimeout(function () { S.t3.focusArt(no, id); }, 400); } }, function () { toast('바꾸지 못했어요.'); });
+      };
+      if ($('aCap')) $('aCap').onclick = function () {
+        var v = prompt('한 줄 소개 (40자까지)', w.cap || ''); if (v == null) return;
+        FB.set(P + '/cap', v.trim().slice(0, 40) || null).then(function () { toast('고쳤어요!'); closeModal(); }, function () { toast('고치지 못했어요.'); });
+      };
+      if ($('aDel')) $('aDel').onclick = function () {
+        if (!confirm('이 작품을 내 집에서 뺄까요? (광장에서도 빠져요)')) return;
+        var up = {}; up['home/' + no + '/' + id] = null; up['hbig/' + no + '/' + id] = null;
+        FB.update('classes/' + S.c, up).then(function () { toast('뺐어요.'); closeModal(); }, function () { toast('빼지 못했어요.'); });
+      };
+    }
+  });
+}
+/** 🎨 작품 → 내 집 미술관 (계절과 상관없이). '광장에도 전시'를 고르면 이젤에도 */
+function composeArt() {
+  if (!isOpen()) return toast('지금은 올릴 수 없어요.');
+  if (homeWorks(S.home, S.me, true).length >= hlim()) return toast('내 집에는 ' + hlim() + '점까지 걸 수 있어요. 하나를 빼고 다시 올려 주세요.', 4500);
+  closeModal();
+  modal('<h3>🎨 내 집 미술관에 작품 걸기</h3>' +
+    '<p class="hint">키노트에서 그린 그림은 <b>공유(⬆️) → 내보내기 → 이미지 → PNG</b>로 사진 앱에 저장한 뒤 골라요. 내 집 벽에 액자로 걸려요.</p>' +
+    '<label class="pickfile"><input type="file" id="file" accept="image/*"><span>🖼️ 그림 고르기</span></label>' +
+    '<div class="prev hidden" id="prev"><img id="pimg" alt="" style="width:120px;height:120px;object-fit:cover;border:6px solid #fff;outline:6px solid #8d6e63"><div class="pinfo" id="pinfo"></div></div>' +
+    '<input id="cap" maxlength="40" placeholder="작품 제목 (예: 바다 친구 돌고래)" autocomplete="off">' +
+    '<label class="tog2"><input type="checkbox" id="toPlaza"> 🖼️ <b>광장 갤러리에도 전시</b> <small>친구들과 함께 봐요 (나중에 바꿀 수 있어요)</small></label>' +
+    '<div class="row end" style="margin-top:14px"><button class="btn ghost" data-close>취소</button><button class="btn main" id="hang" disabled>🏠 내 집에 걸기</button></div>');
+  var got = null;
+  $('file').onchange = function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    $('hang').disabled = true; $('pinfo').textContent = '그림을 줄이는 중…'; $('prev').classList.remove('hidden');
+    shrinkPhoto(f).then(function (r) {
+      got = r; $('pimg').src = r.th;
+      $('pinfo').innerHTML = '좋아요!<br><small class="muted">저장 크기 약 ' + Math.round((r.big.length + r.th.length) * 0.75 / 1024) + 'KB</small>';
+      $('hang').disabled = false;
+    }).catch(function () { got = null; $('pinfo').textContent = '이 그림은 열 수 없어요. 다른 그림을 골라 주세요.'; });
+  };
+  $('hang').onclick = function () {
+    if (!got) return;
+    $('hang').disabled = true; $('hang').textContent = '거는 중…';
+    var id = newId(), cap = $('cap').value.trim().slice(0, 40), pl = $('toPlaza').checked;
+    var it = { no: S.me, n: myName(), uid: FB.uid, th: got.th, at: Date.now(), w: got.w, h: got.h };
+    if (cap) it.cap = cap; if (pl) it.plaza = true;
+    var up = {}; up['home/' + S.me + '/' + id] = it; up['hbig/' + S.me + '/' + id] = got.big;
+    FB.update('classes/' + S.c, up).then(function () {
+      closeModal(); SFX.unlock(); SFX.chime(); toast(pl ? '🏠 내 집과 🖼️ 광장에 걸었어요!' : '🏠 내 집 미술관에 걸었어요!');
+      if (S.t3) { if (pl) { S.t3.exitHouse(); var b = $('hbar'); if (b) b.remove(); setTimeout(function () { S.t3.focusArt(S.me, id); }, 500); } else { goHouse(S.me); } }
+    }, function (e) {
+      $('hang').disabled = false; $('hang').textContent = '🏠 내 집에 걸기';
+      toast('걸지 못했어요 (' + (e.code || e.message) + '). 올리기가 닫혔거나 인터넷이 끊겼을 수 있어요.', 5000);
+    });
+  };
 }
 
 /* ───────── 4. 사진·작품 올리기 ───────── */

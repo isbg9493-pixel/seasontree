@@ -52,3 +52,13 @@ body{background:var(--season-bg)}
   .acts .btn.big{flex:1;font-size:17px;padding:14px 10px}
   .acts .cnt{margin-left:0}
 }
+
+/* 🏠 마을 · 집 미술관 */
+.acts .visit{display:flex;gap:8px;flex-wrap:wrap;width:100%}
+.acts .visit .btn{min-height:42px;padding:8px 14px;font-size:15px}
+.hbar{position:absolute;left:10px;right:10px;top:10px;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.92);border-radius:14px;padding:8px 10px;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.hbar b{flex:1;font-family:Jua,Pretendard;font-weight:400;font-size:19px}
+.tog2{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--season-bg);cursor:pointer}
+.tog2 input{width:22px;height:22px}
+.tog2 small{width:100%;color:var(--sub)}
+.names .nm small:last-child{color:var(--acc-dark)}

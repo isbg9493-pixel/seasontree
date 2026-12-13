@@ -6,6 +6,10 @@
  *    T.setItems(items, {animate})   items = { id: {th, no, n, …} } → 오너먼트(Sprite) 걸기. 새로 온 것은 떨어지며 걸림
  *    T.focus(id)                    그 오너먼트 쪽으로 카메라를 천천히 돌림
  *    T.setAuto(b) · T.count() · T.dispose()
+ *    🏠 T.setVillage(roster, home, {me, mask})  집(고정, 계절과 무관) + 🖼️ 광장 이젤(home 중 plaza:true)
+ *    T.enterHouse(no) · T.exitHouse() · T.inHouse()   집 안 미술관(벽에 액자) ↔ 바깥
+ *    T.focusArt(no, id) · T.lookHouse(no)   광장 이젤·그 집 쪽으로 카메라
+ *    opt.onHouse(no) · opt.onArt(no, id) · opt.getBig(no, id) → Promise<dataURL>
  *
  *  · 오너먼트 그림 = common.js ornCanvas(계절 모양으로 오린 썸네일 + 테두리) → Sprite(늘 카메라를 봄 → 사진이 잘 보임)
  *  · 자리 = 수관 겉면 후보점 중 '이미 걸린 것과 가장 먼 점'(farthestOrder, 올린 순서대로) → 새 작품이 와도 앞사람 자리는 그대로
@@ -18,6 +22,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { makeHouse, makeEasel, buildRoom, loadTex, VILLAGE_R, EASEL_R, ROOF } from './village3d.js?v=20261213c';
 
 /* 계절 장면 값 (색은 design3d.html 과 같음) */
 const SCENE = {
@@ -81,10 +86,10 @@ function buildTree(s) {
 }
 function buildGround(s) {
   const g = new THREE.Group(), S = SCENE[s];
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 48), flat(S.ground, { roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; g.add(ground);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(90, 56), flat(S.ground, { roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; g.add(ground);
   const rnd = (k) => { const v = Math.sin(k * 99.13) * 43758.5; return v - Math.floor(v); };
   for (let i = 0; i < 90; i++) {
-    const a = rnd(i) * Math.PI * 2, r = 7 + rnd(i + 7) * 30, x = Math.cos(a) * r, z = Math.sin(a) * r; let m;
+    const a = rnd(i) * Math.PI * 2, r0 = 7 + rnd(i + 7) * 34, r = r0 > 18 && r0 < 26 ? r0 + 9 : r0, x = Math.cos(a) * r, z = Math.sin(a) * r; let m;
     if (s === 'spring') { m = new THREE.Mesh(new THREE.SphereGeometry(.22, 6, 4), flat([0xffffff, 0xff8fb3, 0xfff176][i % 3])); m.position.set(x, .2, z); }
     else if (s === 'summer') { m = new THREE.Mesh(new THREE.ConeGeometry(.35, 1.1, 5), flat(0x2e7d32)); m.position.set(x, .5, z); }
     else if (s === 'autumn') { m = new THREE.Mesh(new THREE.SphereGeometry(.6, 5, 3), flat([0xd84315, 0xffb300, 0x8d6e63][i % 3])); m.scale.y = .35; m.position.set(x, .1, z); }
@@ -92,7 +97,7 @@ function buildGround(s) {
     m.receiveShadow = true; g.add(m);
   }
   for (let i = 0; i < 12; i++) {
-    const a = i / 12 * Math.PI * 2 + .3, r = 38, t = new THREE.Group();
+    const a = i / 12 * Math.PI * 2 + .3, r = 48, t = new THREE.Group();
     const tr = new THREE.Mesh(new THREE.CylinderGeometry(.25, .4, 2.4, 6), flat(0x6d4c41)); tr.position.y = 1.2; t.add(tr);
     const top = s === 'winter' ? new THREE.Mesh(new THREE.ConeGeometry(1.8, 4, 7), flat(0x1b5e20)) : new THREE.Mesh(new THREE.IcosahedronGeometry(2, 0), flat(S.canopy[i % S.canopy.length]));
     top.position.y = s === 'winter' ? 4 : 3.6; t.add(top); t.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); g.add(t);
@@ -125,10 +130,10 @@ export function createTree3D(host, opt = {}) {
   const camera = new THREE.PerspectiveCamera(42, 1, .1, 300);
   camera.position.set(0, 8.5, 28);
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.set(0, 6.8, 0); controls.enableDamping = true; controls.minDistance = 8; controls.maxDistance = 42;
+  controls.target.set(0, 6.8, 0); controls.enableDamping = true; controls.minDistance = 8; controls.maxDistance = 62;
   controls.maxPolarAngle = Math.PI * .49; controls.enablePan = false; controls.autoRotate = !!opt.auto; controls.autoRotateSpeed = .5;
   const composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, camera));
+  const rpass = new RenderPass(scene, camera); composer.addPass(rpass);
   const bloom = new UnrealBloomPass(new THREE.Vector2(800, 450), .3, .5, .9); composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const W = () => host.clientWidth || 800, H = () => host.clientHeight || 450;
@@ -157,7 +162,7 @@ export function createTree3D(host, opt = {}) {
     const tree = buildTree(s); root.add(tree); root.add(buildGround(s));
     falling = buildFall(s); root.add(falling.obj);
     world = { root, tree };
-    scene.background = skyTex(S.sky[0], S.sky[1]); scene.fog = new THREE.Fog(S.fog, 30, 80);
+    scene.background = skyTex(S.sky[0], S.sky[1]); scene.fog = new THREE.Fog(S.fog, 42, 115);
     hemi.intensity = S.light; sun.intensity = s === 'winter' ? .35 : 1.3; sun.color.set(s === 'autumn' ? 0xffd2a0 : 0xffffff);
     bloom.strength = S.bloom;
     layout(false);
@@ -206,19 +211,96 @@ export function createTree3D(host, opt = {}) {
     if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 8) return;
     const r = el.getBoundingClientRect();
     ptr.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ptr, camera);
-    const hit = ray.intersectObjects([...orns.values()].map((o) => o.sp))[0];
-    if (hit && opt.onPick) opt.onPick(hit.object.userData.id);
+    if (room) {
+      const h2 = ray.intersectObjects(room.frames, true).find((h) => h.object.userData.pick), pk = h2 && h2.object.userData.pick;
+      if (pk && opt.onArt) opt.onArt(pk.no, pk.id);
+      return;
+    }
+    // 간판·굴뚝처럼 누를 수 없는 것에 먼저 맞아도, 그 뒤의 집·이젤·오너먼트를 고른다
+    const hit = ray.intersectObjects([...orns.values()].map((o) => o.sp).concat(vroot.children), true).find((h) => h.object.userData.id || h.object.userData.pick);
+    if (!hit) return;
+    if (hit.object.userData.id && opt.onPick) return opt.onPick(hit.object.userData.id);
+    const pk = hit.object.userData.pick;
+    if (pk && pk.kind === 'house' && opt.onHouse) opt.onHouse(pk.no);
+    if (pk && pk.kind === 'art' && opt.onArt) opt.onArt(pk.no, pk.id);
   });
+
+  /* ───────── 🏠 마을(고정) · 🖼️ 광장 이젤 ─────────
+   *  vroot 는 계절을 바꿔도 지우지 않는다(집은 그대로). roster·home 이 바뀌면 다시 짓는다(간판 글·이젤 수가 달라지므로) */
+  const vroot = new THREE.Group(); scene.add(vroot);
+  let village = { roster: {}, home: {}, me: '', mask: false }, vsig = '', easels = new Map(), houses = new Map();
+  function homeList(no) { const h = (village.home || {})[no] || {}; return window.itemOrder(h).map((id) => Object.assign({ no, id }, h[id])); }
+  function plazaList() {
+    const out = []; Object.keys(village.home || {}).forEach((no) => homeList(no).forEach((w) => { if (w.plaza === true) out.push(w); }));
+    return out.sort((a, b) => (a.at || 0) - (b.at || 0));
+  }
+  function setVillage(roster, home, o = {}) {
+    village = { roster: roster || {}, home: home || {}, me: o.me || '', mask: !!o.mask };
+    const nos = Object.keys(village.roster).sort(), pl = plazaList();
+    const sig = JSON.stringify([nos.map((n) => n + ':' + village.roster[n].n + ':' + homeList(n).map((w) => w.id).join(',')), pl.map((w) => w.id), village.me, village.mask]);
+    if (sig === vsig) return; vsig = sig;
+    disposeObj(vroot); vroot.clear(); houses.clear(); easels.clear();
+    // 집: 고리에 고르게. 카메라 기본 자리(앞, +z)는 비워 두면 나무가 가려지지 않는다 → 앞쪽 ±25°는 빈 길
+    const gap = .44, span = Math.PI * 2 - gap * 2;
+    nos.forEach((no, i) => {
+      const a = gap + (nos.length === 1 ? span / 2 : span * i / Math.max(1, nos.length - 1)), n = homeList(no).length;
+      const name = village.mask ? Number(no) + '번' : Number(no) + '. ' + village.roster[no].n;
+      const h = makeHouse(no, name, ROOF[Number(no) % ROOF.length], n ? '🖼️ ' + n : '', no === village.me);
+      h.position.set(Math.sin(a) * VILLAGE_R, 0, Math.cos(a) * VILLAGE_R); h.rotation.y = a + Math.PI;
+      vroot.add(h); houses.set(no, { g: h, a });
+      const last = homeList(no).slice(-1)[0];
+      if (last) loadTex(last.th).then((tx) => { if (tx && h.parent) { h.userData.pic.material.map = tx; h.userData.pic.material.needsUpdate = true; } });
+    });
+    // 광장 이젤: 한 고리에 18개까지, 넘치면 바깥 고리
+    pl.forEach((w, i) => {
+      const ring = Math.floor(i / 18), k = i % 18, cnt = Math.min(18, pl.length - ring * 18), a = (k + .5) / cnt * Math.PI * 2 + ring * .17;
+      const who = w.no === '00' ? '🎓 선생님' : village.mask ? Number(w.no) + '번' : village.roster[w.no] ? village.roster[w.no].n : '';
+      const e = makeEasel(w.no, w.id, who), r = EASEL_R + ring * 2.6;
+      e.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); e.rotation.y = a;
+      vroot.add(e); easels.set(w.id, { g: e, a });
+      loadTex(w.th).then((tx) => { if (tx && e.parent) { e.userData.pic.material.map = tx; e.userData.pic.material.needsUpdate = true; } });
+    });
+    if (room && room.no && village.roster[room.no]) enterHouse(room.no, true);   // 집 안에 있는 동안 작품이 바뀌면 다시 건다
+  }
+
+  /* ───────── 🎨 집 안 미술관 ───────── */
+  let room = null;
+  function enterHouse(no, keepCam) {
+    if (!village.roster[no] && no !== '00') return;
+    const was = room; if (was) was.r.dispose();
+    const title = (village.mask ? Number(no) + '번' : village.roster[no].n) + '의 미술관';
+    const r = buildRoom(title, homeList(no), opt.getBig || null);
+    room = { r, no, frames: r.frames, prev: was ? was.prev : { pos: camera.position.clone(), tgt: controls.target.clone(), auto: controls.autoRotate, min: controls.minDistance, max: controls.maxDistance, pol: controls.maxPolarAngle } };
+    rpass.scene = r.scene; bloom.strength = .12;
+    if (!keepCam) { controls.target.set(0, 2.3, -1); camera.position.set(0, 2.5, 5.2); }
+    controls.minDistance = 1.2; controls.maxDistance = 6.5; controls.maxPolarAngle = Math.PI * .62; controls.autoRotate = false;
+    turn = null;
+  }
+  function exitHouse() {
+    if (!room) return; const p = room.prev; room.r.dispose(); room = null;
+    rpass.scene = scene; bloom.strength = SCENE[season].bloom;
+    controls.minDistance = p.min; controls.maxDistance = p.max; controls.maxPolarAngle = p.pol; controls.autoRotate = p.auto;
+    camera.position.copy(p.pos); controls.target.copy(p.tgt);
+  }
 
   /* 카메라를 그 오너먼트 쪽으로 (나무 둘레를 돌아서) */
   let turn = null;
+  function turnTo(x, z) {
+    const from = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
+    let to = Math.atan2(x, z), d = to - from; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
+    turn = { from, d, t0: performance.now(), dur: 1400 };
+  }
+  // 바로 뒤에서 보면 집이 화면 아래로 빠진다 → 광장 건너편 조금 옆에서 보면 나무 옆에 그 집이 보인다
+  function lookHouse(no) { if (room) return; const h = houses.get(no); if (h) { const a = h.a + Math.PI - .55; turnTo(Math.sin(a), Math.cos(a)); } }
+  function focusArt(no, id) { if (room) return; const e = easels.get(id); if (e) turnTo(Math.sin(e.a), Math.cos(e.a)); }
   function focus(id) {
-    const o = orns.get(id); if (!o) return;
+    const o = orns.get(id); if (!o || room) return;
     const from = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
     let to = Math.atan2(o.home.x, o.home.z), d = to - from; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
     turn = { from, d, t0: performance.now(), dur: 1400 };
   }
 
+  function proj(v) { const p = v.project(camera), r = el.getBoundingClientRect(); return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height }; }
   let last = performance.now(), raf = 0, alive = true;
   function loop(now) {
     if (!alive) return;
@@ -239,6 +321,10 @@ export function createTree3D(host, opt = {}) {
       if (k >= 1) turn = null;
     }
     if (world && world.tree.userData.star) world.tree.userData.star.rotation.y += dt;
+    // 🖼️ 이젤은 늘 보는 사람 쪽으로 돈다(고리 건너편 이젤도 작품이 보이게)
+    if (!room) for (const e of easels.values()) e.g.rotation.y = Math.atan2(camera.position.x - e.g.position.x, camera.position.z - e.g.position.z);
+    // 카메라 바로 옆 집의 간판은 화면을 크게 가린다 → 가까우면 숨김
+    if (!room) for (const h of houses.values()) h.g.userData.sign.visible = camera.position.distanceTo(h.g.position) > 14;
     controls.update(); composer.render();
     raf = requestAnimationFrame(loop);
   }
@@ -248,12 +334,18 @@ export function createTree3D(host, opt = {}) {
   return {
     setSeason,
     setItems(next, o = {}) { items = next || {}; layout(!!o.animate); },
-    focus,
+    focus, focusArt, lookHouse, setVillage, enterHouse: (no) => enterHouse(no), exitHouse, inHouse: () => (room ? room.no : ''),
+    houseCount: () => houses.size, easelCount: () => easels.size, frameCount: () => (room ? room.frames.length : 0),
+    /** 시험·캡처용: 이젤·집 화면 위치 */
+    screenOfArt(id) { const e = easels.get(id); if (!e) return null; return proj(e.g.position.clone().setY(2)); },
+    screenOfHouse(no) { const h = houses.get(no); if (!h) return null; return proj(h.g.position.clone().setY(1.4)); },
+    screenOfFrame(i) { if (!room || !room.frames[i]) return null; return proj(room.frames[i].getWorldPosition(new THREE.Vector3())); },
     setAuto(b) { controls.autoRotate = !!b; },
     isAuto() { return controls.autoRotate; },
     count() { return orns.size; },
     /** 시험·캡처용: 오너먼트 화면 위치 */
+    // (proj: 세계 좌표 → 화면 좌표)
     screenOf(id) { const o = orns.get(id); if (!o) return null; const p = o.sp.position.clone().project(camera), r = el.getBoundingClientRect(); return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height }; },
-    dispose() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); if (world) disposeObj(world.root); renderer.dispose(); el.remove(); }
+    dispose() { alive = false; if (room) room.r.dispose(); disposeObj(vroot); cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); if (world) disposeObj(world.root); renderer.dispose(); el.remove(); }
   };
 }

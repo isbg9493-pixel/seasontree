@@ -99,6 +99,7 @@ var SEASONS = {
   winter: { key: 'winter', name: '겨울', ico: '🎄', orn: '장식 구슬', acc: '#FFB300', dark: '#1A237E', rim: '#FFC107', plate: '#1A237E', bg: '#E8EAF6' }
 };
 var LIM_DEFAULT = 6;   // 계절마다 한 학생이 걸 수 있는 개수(교사가 바꿈)
+var HLIM_DEFAULT = 12; // 🏠 내 집 미술관에 걸 수 있는 작품 수(벽 세 면 × 4, 교사가 바꿈)
 
 /** 날짜로 정한 계절: 3~5 봄 · 6~8 여름 · 9~11 가을 · 12~2 겨울 */
 function autoSeason(d) { var m = (d || new Date()).getMonth() + 1; return m >= 3 && m <= 5 ? 'spring' : m >= 6 && m <= 8 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter'; }
@@ -284,6 +285,23 @@ function tree2D(el, s, items, opt) {
   });
 }
 
+/** 🖼️ 작품 모아 보기(2D 액자 격자) — 집 미술관·광장 갤러리를 3D 없이 볼 때. works = [{no, id, th, cap, n}] */
+function galleryHTML(works, opt) {
+  opt = opt || {};
+  if (!works.length) return '<p class="muted">' + esc(opt.empty || '아직 작품이 없어요.') + '</p>';
+  return '<div class="gwall">' + works.map(function (w) {
+    return '<button class="gfr" data-no="' + esc(w.no) + '" data-id="' + esc(w.id) + '"><span class="gmat"><img src="' + esc(w.th) + '" alt=""></span>' +
+      '<b>' + esc(w.cap || '') + '</b>' + (opt.who ? '<small>' + esc(whoLabel(w, opt.mask)) + '</small>' : '') + (opt.badge && w.plaza ? '<em>🖼️ 광장</em>' : '') + '</button>';
+  }).join('') + '</div>';
+}
+/** home(객체) → 이 번호 집의 작품 목록(걸린 순서). all = 숨긴 것까지 */
+function homeWorks(home, no, all) { var h = (home || {})[no] || {}; return itemOrder(h, { all: all }).map(function (id) { return Object.assign({ no: no, id: id }, h[id]); }); }
+/** 광장에 전시한 작품 전부(걸린 순서) */
+function plazaWorks(home) {
+  var out = []; Object.keys(home || {}).forEach(function (no) { homeWorks(home, no).forEach(function (w) { if (w.plaza === true) out.push(w); }); });
+  return out.sort(function (a, b) { return (a.at || 0) - (b.at || 0); });
+}
+
 /** 3D를 그릴 수 있는 기기인가 */
 function webglOK() {
   try { var c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch (e) { return false; }
@@ -300,7 +318,7 @@ function showFrame(c, s, id, it, opt) {
   var m = modal('<div class="frame"><div class="mat"><img id="fbig" src="' + esc(it.th) + '" alt="' + esc(it.cap || '사진') + '"></div>' +
     '<div class="plate" style="background:' + SEASONS[s].plate + '"><b>' + esc(it.cap || (it.k === 'art' ? '나의 작품' : '우리 반 사진')) + '</b>' + who + ' · ' + timeAgo(it.at) + '</div></div>' +
     (opt.actions || ''), 'framesheet');
-  FB.get('classes/' + c + '/big/' + s + '/' + id).then(function (b) { var im = $('fbig'); if (b && im) im.src = b; }).catch(function () {});
+  FB.get(opt.bigPath || ('classes/' + c + '/big/' + s + '/' + id)).then(function (b) { var im = $('fbig'); if (b && im) im.src = b; }).catch(function () {});
   if (opt.bind) opt.bind(m);
   return m;
 }

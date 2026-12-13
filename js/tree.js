@@ -5,10 +5,11 @@
  *  · 지금 계절 3D 나무가 천천히 돌고, 새 사진이 오면 떨어지며 걸리고(효과음·배너) 카메라가 그쪽으로 돈다
  *  · 위 계절 탭으로 지난 계절 나무도 볼 수 있다(사진이 있는 계절만)
  *  · 오너먼트를 누르면 갤러리 액자로 크게
+ *  · 🏠 둘레 마을(고정): 집을 누르면 집 안 미술관 · 🖼️ 광장 이젤에 새 작품이 오면 배너 + 카메라가 그쪽으로
  */
 'use strict';
 
-var V = { c: (qs('c') || '').replace(/\D/g, ''), meta: null, items: {}, cur: 'spring', view: '', t3: null, seen: null, roster: {} };
+var V = { c: (qs('c') || '').replace(/\D/g, ''), meta: null, items: {}, home: {}, roster: {}, plazaSeen: null, cur: 'spring', view: '', t3: null, seen: null, roster: {} };
 var VIEW_ONLY = qs('view') === '1', MASK = qs('nm') === '0', FORCE_2D = qs('2d') === '1';
 
 fbReady.then(boot, fbFail);
@@ -32,6 +33,16 @@ function boot() {
     draw(fresh.length > 0);
     if (fresh.length) celebrate(fresh[fresh.length - 1]);
   });
+  FB.on('classes/' + V.c + '/roster', function (r) { V.roster = r || {}; village(); });
+  FB.on('classes/' + V.c + '/home', function (h) {
+    V.home = h || {};
+    var pl = plazaWorks(V.home), prev = V.plazaSeen;
+    V.plazaSeen = {}; pl.forEach(function (w) { V.plazaSeen[w.id] = 1; });
+    village();
+    var fresh = prev ? pl.filter(function (w) { return !prev[w.id]; }) : [];
+    if (fresh.length) { var w = fresh[fresh.length - 1]; banner('🖼️ ' + who(w) + ' — 광장 갤러리에 새 작품!'); SFX.chime(); setTimeout(function () { if (V.t3) V.t3.focusArt(w.no, w.id); }, 900); }
+  }, function () { V.home = {}; });
+  $('hout').onclick = function () { if (V.t3) V.t3.exitHouse(); $('hbar').classList.add('hidden'); };
   // 입장 QR: 학생 화면 주소(+학급 코드)
   var url = pageURL('index.html', { c: V.c });
   $('qrcode').textContent = '코드 ' + V.c;
@@ -55,10 +66,22 @@ function draw(animate) {
     if (V.loading) return;
     V.loading = import('./tree3d.js?v=' + (window.APP_V || '')).then(function (m) {
       V.loading = null; $('stage').innerHTML = '';
-      V.t3 = m.createTree3D($('stage'), { season: V.view, auto: true, maxDpr: 1.5, onPick: pick });
+      V.t3 = m.createTree3D($('stage'), {
+        season: V.view, auto: true, maxDpr: 1.5, onPick: pick,
+        onHouse: function (no) { V.t3.enterHouse(no); $('hname').textContent = '🏠 ' + (MASK ? Number(no) + '번' : (V.roster[no] || {}).n || '') + '의 미술관'; $('hbar').classList.remove('hidden'); },
+        onArt: pickArt,
+        getBig: function (no, id) { return FB.get('classes/' + V.c + '/hbig/' + no + '/' + id); }
+      });
       V.t3.setItems(V.items[V.view] || {}, { animate: false });
+      village();
     }, function (e) { console.warn('3D 못 불러옴 → 2D', e); V.loading = null; tree2D($('stage'), V.view, items, { onPick: pick }); });
   } else tree2D($('stage'), V.view, items, { onPick: pick });
+}
+function village() { if (V.t3 && V.t3.setVillage) V.t3.setVillage(V.roster, V.home, { mask: MASK }); }
+function banner(t) { var b = $('banner'); b.textContent = t; b.classList.add('show'); clearTimeout(b._t); b._t = setTimeout(function () { b.classList.remove('show'); }, 4200); }
+function pickArt(no, id) {
+  var w = ((V.home || {})[no] || {})[id]; if (!w) return;
+  showFrame(V.c, V.cur, id, w, { nameMask: MASK, bigPath: 'classes/' + V.c + '/hbig/' + no + '/' + id });
 }
 function renderTabs() {
   var list = SEASON_KEYS.filter(function (s) { return s === V.cur || itemOrder(V.items[s] || {}).length; });

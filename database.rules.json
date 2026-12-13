@@ -77,12 +77,31 @@
               ".validate": "!newData.exists() || (newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length < 240000)"
             }
           }
+        },
+        "home": {
+          ".read": "auth != null",
+          "$no": {
+            ".validate": "$no.matches(/^[0-9]{2}$/)",
+            "$id": {
+              ".write": "auth != null && root.child('classes/' + $c + '/meta/open').val() === true && root.child('classes/' + $c + '/meta/locked').val() !== true && root.child('classes/' + $c + '/claim/' + $no).val() === auth.uid && ((!data.exists() && newData.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && !newData.exists() && data.child('uid').val() === auth.uid) || (data.exists() && newData.exists() && data.child('uid').val() === auth.uid && newData.child('uid').val() === auth.uid && newData.child('th').val() === data.child('th').val() && newData.child('hid').val() === data.child('hid').val() && newData.child('star').val() === data.child('star').val()))",
+              ".validate": "!newData.exists() || (newData.hasChildren(['no', 'n', 'uid', 'th', 'at']) && newData.child('no').val() === $no && (newData.child('n').val() === root.child('classes/' + $c + '/roster/' + $no + '/n').val() || ($no === '00' && newData.child('n').val() === '선생님')) && newData.child('th').isString() && newData.child('th').val().beginsWith('data:image/') && newData.child('th').val().length < 40000 && newData.child('at').isNumber() && (!newData.child('cap').exists() || (newData.child('cap').isString() && newData.child('cap').val().length <= 40)) && (!newData.child('plaza').exists() || newData.child('plaza').isBoolean()) && (!newData.child('w').exists() || newData.child('w').isNumber()) && (!newData.child('h').exists() || newData.child('h').isNumber()))"
+            }
+          }
+        },
+        "hbig": {
+          ".read": "auth != null",
+          "$no": {
+            "$id": {
+              ".write": "auth != null && ((newData.exists() && newData.parent().parent().parent().child('home/' + $no + '/' + $id + '/uid').val() === auth.uid && newData.parent().parent().parent().child('home/' + $no + '/' + $id + '/hid').val() !== true) || (!newData.exists() && root.child('classes/' + $c + '/home/' + $no + '/' + $id + '/uid').val() === auth.uid))",
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length < 240000)"
+            }
+          }
         }
       }
     },
     "_rv": {
       "$v": {
-        ".read": "$v === 'r20261213b'",
+        ".read": "$v === 'r20261213c'",
         ".write": false
       }
     }

@@ -50,6 +50,23 @@
       if (v != null) { var ni = nget(ip2); return !!ni && ni.uid === uid && ni.hid !== true && typeof v === 'string' && /^data:image\//.test(v) && v.length < 240000; }
       var oi = getP(ip2); return !!oi && oi.uid === uid;
     }
+    // 🏠 집 작품: 그 번호를 claim 한 기기만, 올리기 열림·감상 모드 아님, 내 것만 고치기(th·hid·star 그대로)
+    m = p.match(/^classes\/(\d+)\/home\/(\d+)\/([^/]+)/);
+    if (m) {
+      var c2 = m[1], hp = 'classes/' + c2 + '/home/' + m[2] + '/' + m[3], meta2 = getP('classes/' + c2 + '/meta') || {};
+      if (!(meta2.open === true && meta2.locked !== true) || getP('classes/' + c2 + '/claim/' + m[2]) !== uid) return false;
+      var hc = getP(hp), hn = nget(hp);
+      if (hc == null) return hn != null && hn.uid === uid && hn.no === m[2] && hn.n === getP('classes/' + c2 + '/roster/' + m[2] + '/n') && /^data:image\//.test(hn.th || '') && hn.th.length < 40000 && (!hn.cap || hn.cap.length <= 40) && (hn.plaza == null || typeof hn.plaza === 'boolean');
+      if (hc.uid !== uid) return false;
+      if (hn == null) return true;
+      return hn.uid === uid && hn.th === hc.th && (hn.hid || null) === (hc.hid || null) && (hn.star || null) === (hc.star || null) && (!hn.cap || hn.cap.length <= 40) && (hn.plaza == null || typeof hn.plaza === 'boolean');
+    }
+    m = p.match(/^classes\/(\d+)\/hbig\/(\d+)\/([^/]+)$/);
+    if (m) {
+      var hp2 = 'classes/' + m[1] + '/home/' + m[2] + '/' + m[3];
+      if (v != null) { var nh = nget(hp2); return !!nh && nh.uid === uid && nh.hid !== true && typeof v === 'string' && /^data:image\//.test(v) && v.length < 240000; }
+      var oh = getP(hp2); return !!oh && oh.uid === uid;
+    }
     return false;                                                        // 나머지는 교사만
   }
   function fire() { D.subs.forEach(function (s) { if (s.dead) return; try { if (!canRead(s.p)) { s.err && s.err(new Error('permission_denied')); return; } var v = getP(s.p); var j = JSON.stringify(v); if (j !== s.last) { s.last = j; s.cb(v); } } catch (e) { console.error(e); } }); }
