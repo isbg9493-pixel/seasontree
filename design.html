@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🎨 사계절 우리 반 나무 — 디자인 시안</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<style>
+/* 디자인 시안: 앱 화면이 아니라 '기준 그림'. 계절 색·나무·오너먼트 모양·갤러리 액자를 한눈에 본다 */
+:root{--ink:#2b2b2b;--paper:#fffdf7}
+*{box-sizing:border-box}
+body{margin:0;font-family:Pretendard,system-ui,sans-serif;color:var(--ink);background:#f4f1ea}
+h1,h2,h3{font-family:Jua,Pretendard,sans-serif;font-weight:400;margin:0}
+header{padding:22px 20px 8px;max-width:1200px;margin:auto}
+header p{margin:6px 0 0;color:#666}
+main{max-width:1200px;margin:auto;padding:0 20px 40px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:18px}
+.card{background:var(--paper);border-radius:18px;box-shadow:0 2px 0 rgba(0,0,0,.08),0 8px 24px rgba(0,0,0,.06);overflow:hidden}
+.card .top{display:flex;align-items:center;gap:10px;padding:12px 16px}
+.card .top h2{font-size:24px}
+.pill{margin-left:auto;font-size:13px;padding:4px 10px;border-radius:99px;color:#fff}
+.scene{display:block;width:100%;aspect-ratio:16/9}
+.meta{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px 16px;font-size:14px}
+.sw{display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:10px;background:#f1eee6}
+.sw i{width:18px;height:18px;border-radius:6px;display:inline-block;border:1px solid rgba(0,0,0,.1)}
+.wide{grid-column:1/-1}
+/* 갤러리 액자 */
+.gal{display:flex;flex-wrap:wrap;gap:22px;padding:18px;justify-content:center;background:#efe9dd}
+.frame{width:240px;background:#8d6e63;padding:12px;border-radius:6px;box-shadow:inset 0 0 0 3px #6d4c41,0 6px 16px rgba(0,0,0,.18)}
+.frame .mat{background:#fff;padding:14px}
+.frame .art{aspect-ratio:4/3;display:block;width:100%}
+.plate{margin-top:10px;border-radius:6px;padding:7px 10px;color:#fff;font-size:13px;line-height:1.35}
+.plate b{font-family:Jua;font-size:16px;font-weight:400;display:block}
+.btns{display:flex;flex-wrap:wrap;gap:10px;padding:16px}
+.btn{border:0;border-radius:14px;padding:12px 16px;font:600 16px Pretendard;color:#fff;display:flex;align-items:center;gap:8px;box-shadow:0 3px 0 rgba(0,0,0,.18)}
+.btn.ghost{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 2px #ddd}
+.note{font-size:14px;color:#555;padding:0 16px 16px;line-height:1.6}
+</style>
+</head>
+<body>
+<header>
+  <h1>🌳 사계절 우리 반 나무 — 디자인 시안</h1>
+  <p>한 그루 나무가 계절마다 옷을 갈아입어요. 사진·작품은 그 계절 모양의 오너먼트로 걸려요. (사진 칸은 예시 그림)</p>
+</header>
+<main id="main"></main>
+
+<script>
+/* ───────── 계절 표: CLAUDE.md 4장과 같은 값 ───────── */
+const SEASONS = {
+  spring: { name:'봄', ico:'🌸', orn:'꽃잎', acc:'#F48FB1', sky:['#EAF6FF','#FDEFF5'], ground:'#B7E4A0', plate:'#D81B60',
+            canopy:['#F8BBD0','#F48FB1','#FCE4EC'] },
+  summer: { name:'여름', ico:'🌳', orn:'열매', acc:'#43A047', sky:['#8FD3FF','#DDF4FF'], ground:'#4CAF50', plate:'#2E7D32',
+            canopy:['#2E7D32','#43A047','#66BB6A'] },
+  autumn: { name:'가을', ico:'🍁', orn:'단풍잎', acc:'#E65100', sky:['#FFD9A8','#FFF1DE'], ground:'#A1887F', plate:'#BF360C',
+            canopy:['#E65100','#F57C00','#D84315','#FFB300'] },
+  winter: { name:'겨울', ico:'🎄', orn:'장식 구슬', acc:'#FFC107', sky:['#0D1B3E','#24345E'], ground:'#EEF3FA', plate:'#1A237E',
+            canopy:['#1B5E20','#2E7D32'] }
+};
+
+/* 사진 대신 쓰는 예시 그림: 단색 하늘 + 해 + 언덕 + 그림 글자 (실제 앱에서는 학생 썸네일) */
+const SAMPLE = [['#90CAF9','☀️','⚽'],['#FFCC80','🌈','🎨'],['#A5D6A7','🌤️','🏃'],['#CE93D8','⭐','📚'],
+                ['#80DEEA','☁️','🎵'],['#FFAB91','🌻','🍙'],['#B39DDB','🌙','🎤'],['#F48FB1','🌷','🤝'],
+                ['#9FA8DA','🎈','🧪'],['#C5E1A5','🍀','🏀']];
+function photoDefs(id){
+  return SAMPLE.map((s,i)=>`<pattern id="${id}p${i}" patternContentUnits="objectBoundingBox" width="1" height="1">
+    <rect width="1" height="1" fill="${s[0]}"/><ellipse cx=".5" cy="1.05" rx=".8" ry=".38" fill="rgba(255,255,255,.55)"/>
+    <text x=".28" y=".36" font-size=".26" text-anchor="middle">${s[1]}</text>
+    <text x=".56" y=".82" font-size=".42" text-anchor="middle">${s[2]}</text></pattern>`).join('');
+}
+
+/* 오너먼트 모양 (objectBoundingBox 0~1) */
+const SHAPES = {
+  // 꽃: 다섯 꽃잎 원 + 가운데 원
+  spring: () => { let c=''; for(let k=0;k<5;k++){const a=-Math.PI/2+k*2*Math.PI/5;c+=`<circle cx="${.5+.26*Math.cos(a)}" cy="${.5+.26*Math.sin(a)}" r=".25"/>`;} return c+'<circle cx=".5" cy=".5" r=".3"/>'; },
+  // 사과: 위가 살짝 들어간 둥근 모양
+  summer: () => '<path d="M.5,.2 C.62,.08 .98,.1 .98,.5 C.98,.82 .74,1 .5,.94 C.26,1 .02,.82 .02,.5 C.02,.1 .38,.08 .5,.2Z"/>',
+  // 단풍잎: 다섯 갈래 별 모양
+  autumn: () => '<path d="M.5,0 L.58,.18 L.68,.12 L.66,.32 L.86,.2 L.82,.38 L1,.42 L.84,.56 L.9,.68 L.66,.64 L.62,.82 L.53,.72 L.53,.98 L.47,.98 L.47,.72 L.38,.82 L.34,.64 L.1,.68 L.16,.56 L0,.42 L.18,.38 L.14,.2 L.34,.32 L.32,.12 L.42,.18Z"/>',
+  // 구슬: 동그라미
+  winter: () => '<circle cx=".5" cy=".55" r=".45"/>'
+};
+/* 모양 위에 덧그리는 장식(꼭지·고리·테두리) */
+function trim(s, x, y, r){
+  const S = SEASONS[s];
+  if (s==='spring') return `<circle cx="${x}" cy="${y}" r="${r*.18}" fill="#FFF59D" stroke="#F06292" stroke-width="1.2"/>`;
+  if (s==='summer') return `<path d="M${x},${y-r*.62} q${r*.05},-${r*.3} ${r*.12},-${r*.38}" stroke="#5D4037" stroke-width="2.4" fill="none"/>
+     <path d="M${x+r*.08},${y-r*.9} q${r*.45},-${r*.12} ${r*.5},${r*.18} q-${r*.32},${r*.12} -${r*.5},-${r*.18}Z" fill="#7CB342"/>`;
+  if (s==='autumn') return '';
+  return `<rect x="${x-r*.16}" y="${y-r*.92}" width="${r*.32}" height="${r*.2}" rx="2" fill="#FFC107"/>
+     <circle cx="${x}" cy="${y-r*1.02}" r="${r*.1}" fill="none" stroke="#FFC107" stroke-width="2"/>`;
+}
+/* 모양 테두리(같은 모양을 조금 크게 깔아서 테두리처럼 보이게) */
+const RIM = { spring:'#F06292', summer:'#C62828', autumn:'#8D2B0B', winter:'#FFC107' };
+
+/* 계절마다 수관 안 오너먼트 자리 (판 1600×900 기준) */
+const SPOTS = {
+  round: [[800,190],[650,250],[950,250],[540,360],[720,340],[880,350],[1060,360],[620,470],[800,450],[980,470]],
+  cone:  [[800,215],[745,300],[858,300],[700,395],[800,380],[900,395],[650,490],[760,475],[860,480],[955,490]]
+};
+
+function treeSVG(s, id){
+  const S = SEASONS[s], W=1600, H=900;
+  let g = `<defs><linearGradient id="${id}sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${S.sky[0]}"/><stop offset="1" stop-color="${S.sky[1]}"/></linearGradient>
+    <clipPath id="${id}clip" clipPathUnits="objectBoundingBox">${SHAPES[s]()}</clipPath>${photoDefs(id)}</defs>
+    <rect width="${W}" height="${H}" fill="url(#${id}sky)"/>`;
+  // 하늘 장식
+  if (s==='winter'){ for(let i=0;i<70;i++){const x=(i*233)%W,y=(i*97)%640;g+=`<circle cx="${x}" cy="${y}" r="${1+(i%3)}" fill="#fff" opacity="${.4+(i%5)/10}"/>`;} }
+  else g += `<circle cx="1420" cy="120" r="60" fill="${s==='autumn'?'#FFB74D':'#FFF176'}" opacity=".9"/>`;
+  // 땅
+  g += `<path d="M0,${H-140} Q${W/2},${H-210} ${W},${H-140} L${W},${H} L0,${H}Z" fill="${S.ground}"/>`;
+  // 나무
+  const spots = s==='winter' ? SPOTS.cone : SPOTS.round;
+  if (s==='winter'){
+    g += `<rect x="770" y="640" width="60" height="110" fill="#5D4037"/>`;
+    [[800,140,250,340],[800,250,330,480],[800,360,400,650]].forEach(([cx,top,hw,bot])=>{
+      g += `<path d="M${cx},${top} L${cx+hw},${bot} L${cx-hw},${bot}Z" fill="#2E7D32" stroke="#1B5E20" stroke-width="6" stroke-linejoin="round"/>`; });
+    g += `<path d="M800,92 l16,34 37,4 -28,24 9,36 -34,-19 -34,19 9,-36 -28,-24 37,-4Z" fill="#FFD54F" stroke="#FFA000" stroke-width="3"/>`;
+    for(let i=0;i<40;i++){const x=(i*173)%W,y=(i*71)%(H-160);g+=`<circle cx="${x}" cy="${y}" r="${3+(i%3)}" fill="#fff" opacity=".85"/>`;}
+  } else {
+    g += `<path d="M760,760 L775,520 Q800,470 825,520 L840,760Z" fill="#6D4C41"/>
+          <path d="M790,560 Q720,500 690,470 M812,560 Q880,505 920,480" stroke="#6D4C41" stroke-width="18" fill="none" stroke-linecap="round"/>`;
+    const blobs = [[800,300,330,230],[560,400,190,150],[1040,400,190,150],[680,220,170,130],[920,220,170,130],[800,470,260,120]];
+    blobs.forEach(([x,y,rx,ry],i)=>{ g+=`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${S.canopy[i%S.canopy.length]}"/>`; });
+    if (s==='spring') for(let i=0;i<30;i++){g+=`<circle cx="${(i*211)%W}" cy="${120+(i*83)%640}" r="6" fill="#F8BBD0" opacity=".8"/>`;}
+    if (s==='autumn') for(let i=0;i<16;i++){const x=(i*197)%W,y=500+(i*59)%280;g+=`<text x="${x}" y="${y}" font-size="34" transform="rotate(${i*23} ${x} ${y})">🍂</text>`;}
+  }
+  // 오너먼트(사진)
+  spots.forEach(([x,y],i)=>{
+    const r = 58, sz=r*2;
+    g += `<g><use/>
+      <g clip-path="url(#${id}clip)" transform="translate(${x-r-6},${y-r-6})"><rect width="${sz+12}" height="${sz+12}" fill="${RIM[s]}"/></g>
+      <g clip-path="url(#${id}clip)" transform="translate(${x-r},${y-r})"><rect width="${sz}" height="${sz}" fill="url(#${id}p${i})"/></g>
+      ${trim(s,x,y,r)}</g>`;
+  });
+  // 이름표 예시(하나만)
+  const [nx,ny] = spots[4];
+  g += `<g transform="translate(${nx},${ny+80})"><rect x="-58" y="-18" width="116" height="34" rx="17" fill="#fff" opacity=".92"/>
+        <text y="6" text-anchor="middle" font-family="Pretendard" font-weight="700" font-size="20" fill="#333">3번 민지</text></g>`;
+  return `<svg class="scene" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
+}
+
+const main = document.getElementById('main');
+Object.keys(SEASONS).forEach(s=>{
+  const S = SEASONS[s];
+  main.insertAdjacentHTML('beforeend', `<section class="card">
+    <div class="top"><h2>${S.ico} ${S.name}</h2><span class="pill" style="background:${S.acc}">오너먼트: ${S.orn}</span></div>
+    ${treeSVG(s, s)}
+    <div class="meta">
+      <span class="sw"><i style="background:${S.sky[0]}"></i>하늘 ${S.sky[0]}</span>
+      <span class="sw"><i style="background:${S.ground}"></i>땅 ${S.ground}</span>
+      <span class="sw"><i style="background:${S.acc}"></i>강조 ${S.acc}</span>
+      <span class="sw"><i style="background:${S.plate}"></i>명판 ${S.plate}</span>
+    </div></section>`);
+});
+
+/* 갤러리 액자: 계절마다 명판 색만 바뀜 */
+const art = (bg,a,b) => `<svg class="art" viewBox="0 0 4 3"><rect width="4" height="3" fill="${bg}"/><text x="1.2" y="1.3" font-size=".9" text-anchor="middle">${a}</text><text x="2.7" y="2.4" font-size="1.2" text-anchor="middle">${b}</text></svg>`;
+main.insertAdjacentHTML('beforeend', `<section class="card wide">
+  <div class="top"><h2>🖼️ 갤러리 액자 (2단계 · 작품 크게 보기 · TV 슬라이드쇼)</h2></div>
+  <div class="gal">
+    ${[['spring','#FCE4EC','🌷','🦋','봄 소풍','5번 하준','친구들과 꽃길을 걸었어요.'],
+       ['summer','#E3F2FD','🌊','🐬','바다 친구','12번 서윤','돌고래가 되고 싶었어요.'],
+       ['autumn','#FFF3E0','🍁','🎑','가을 운동회','8번 지호','이어달리기에서 바통을 넘겼어요.'],
+       ['winter','#E8EAF6','⛄','🎁','눈 오는 날','1번 민지','우리 반 모두에게 주는 선물!']]
+      .map(([s,bg,a,b,t,who,line])=>`<div class="frame"><div class="mat">${art(bg,a,b)}</div>
+        <div class="plate" style="background:${SEASONS[s].plate}"><b>${t}</b>${who} · ${line}</div></div>`).join('')}
+  </div></section>`);
+
+/* 버튼 모양 */
+main.insertAdjacentHTML('beforeend', `<section class="card wide">
+  <div class="top"><h2>🔘 학생 화면 버튼 · 글자</h2></div>
+  <div class="btns">
+    <button class="btn" style="background:#F48FB1">📷 사진 올리기</button>
+    <button class="btn" style="background:#7E57C2">🎨 작품 올리기</button>
+    <button class="btn" style="background:#43A047">🌳 나무에 걸기</button>
+    <button class="btn ghost">🗂️ 내가 올린 것</button>
+    <button class="btn ghost">🍂 지난 계절 보기</button>
+  </div>
+  <p class="note">제목은 Jua, 본문은 Pretendard. 버튼은 그림 + 글자, 아이패드에서 손가락으로 누르기 좋게 높이 48px 이상.
+  학생은 자리를 고르지 않아요 — 앱이 '이미 걸린 것과 가장 먼 자리'에 자동으로 걸어요. 많아지면 오너먼트가 조금씩 작아져요.</p>
+</section>`);
+</script>
+</body>
+</html>
