@@ -1,0 +1,259 @@
+/**
+ * 🧊 3D 계절 나무 (three.js 0.160, CDN + importmap) — 학생 화면과 교실 TV가 함께 쓴다
+ *
+ *  T = createTree3D(div, { season, auto, onPick(id), maxDpr, names })
+ *    T.setSeason(s)                 계절 장면 다시 만들기(나무·땅·하늘·날리는 것)
+ *    T.setItems(items, {animate})   items = { id: {th, no, n, …} } → 오너먼트(Sprite) 걸기. 새로 온 것은 떨어지며 걸림
+ *    T.focus(id)                    그 오너먼트 쪽으로 카메라를 천천히 돌림
+ *    T.setAuto(b) · T.count() · T.dispose()
+ *
+ *  · 오너먼트 그림 = common.js ornCanvas(계절 모양으로 오린 썸네일 + 테두리) → Sprite(늘 카메라를 봄 → 사진이 잘 보임)
+ *  · 자리 = 수관 겉면 후보점 중 '이미 걸린 것과 가장 먼 점'(farthestOrder, 올린 순서대로) → 새 작품이 와도 앞사람 자리는 그대로
+ *  · 끌어서 돌려 보기·두 손가락 확대(OrbitControls). auto 면 천천히 저절로 돈다(TV)
+ *  · 오너먼트를 누르면(끌지 않고 톡) opt.onPick(id) → 화면 쪽에서 갤러리 액자로 크게
+ */
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+/* 계절 장면 값 (색은 design3d.html 과 같음) */
+const SCENE = {
+  spring: { sky: ['#BFE6FF', '#FDEFF5'], fog: 0xf6e9f0, ground: 0xa8dc8f, canopy: [0xf8bbd0, 0xf48fb1, 0xfce4ec], fall: { c: 0xffc1d9, n: 260, size: .32, speed: .012, sway: .9 }, bloom: .18, light: 1.1 },
+  summer: { sky: ['#6EC6FF', '#DDF4FF'], fog: 0xd7efff, ground: 0x4caf50, canopy: [0x2e7d32, 0x43a047, 0x66bb6a], fall: { c: 0xfff59d, n: 120, size: .22, speed: -.002, sway: 1.4 }, bloom: .22, light: 1.35 },
+  autumn: { sky: ['#FFB877', '#FFF1DE'], fog: 0xffe2c2, ground: 0xa1887f, canopy: [0xe65100, 0xf57c00, 0xd84315, 0xffb300], fall: { c: 0xff8f3a, n: 220, size: .42, speed: .02, sway: 1.2 }, bloom: .2, light: 1.15 },
+  winter: { sky: ['#0D1B3E', '#2A3D6E'], fog: 0x1a2647, ground: 0xeef3fa, canopy: [0x1b5e20, 0x2e7d32], fall: { c: 0xffffff, n: 500, size: .35, speed: .035, sway: .6 }, bloom: .65, light: .75 }
+};
+const flat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: .85, ...o });
+let _soft = null;
+function softTex() {
+  if (_soft) return _soft;
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 30); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  return (_soft = new THREE.CanvasTexture(c));
+}
+function skyTex(a, b) {
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.fillRect(0, 0, 4, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+/* 계절 나무 + 오너먼트 후보점(spots) */
+function buildTree(s) {
+  const g = new THREE.Group(), S = SCENE[s], spots = [];
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.55, .9, s === 'winter' ? 2.2 : 5.2, 9), flat(0x6d4c41));
+  trunk.position.y = s === 'winter' ? 1.1 : 2.6; trunk.castShadow = true; g.add(trunk);
+  if (s === 'winter') {
+    [[2.2, 5.2, 5.4], [5.3, 4.2, 4.6], [8.0, 3.0, 3.8]].forEach(([y, r, h], i) => {
+      const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 10), flat(S.canopy[i % 2])); m.position.y = y + h / 2; m.castShadow = true; g.add(m);
+    });
+    const sh = new THREE.Shape();
+    for (let k = 0; k < 10; k++) { const a = Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? .38 : .9; k ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+    const star = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: .25, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: 0xffd34d, emissive: 0xffb000, emissiveIntensity: 1.8 }));
+    star.geometry.center(); star.position.y = 12.3; g.add(star); g.userData.star = star;
+    for (let h = 2.8; h < 11.2; h += .95) {
+      const r = Math.max(.6, 5.2 * (1 - (h - 2.2) / 9.6)) + .45, n = Math.max(4, Math.round(r * 2.6));
+      for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + h; spots.push(new THREE.Vector3(Math.sin(a) * r, h, Math.cos(a) * r)); }
+    }
+    const cols = [0xff4d5e, 0xffd34d, 0x6fd3ff, 0x8dff8a];
+    for (let i = 0; i < 90; i++) {
+      const t = i / 90, h = 2.4 + t * 9.2, r = 5.2 * (1 - (h - 2.2) / 9.6) + .05, a = t * Math.PI * 2 * 5;
+      const b = new THREE.Mesh(new THREE.SphereGeometry(.09, 6, 4), new THREE.MeshStandardMaterial({ color: cols[i % 4], emissive: cols[i % 4], emissiveIntensity: 2.4 }));
+      b.position.set(Math.sin(a) * r, h, Math.cos(a) * r); g.add(b);
+    }
+  } else {
+    const blobs = [[0, 8.2, 0, 4.4], [-3.2, 6.6, .6, 3], [3.2, 6.6, -.4, 3], [-1.4, 9.8, -1.2, 2.8], [1.6, 9.6, 1.2, 2.8], [0, 6.2, 2.6, 2.8], [0, 6.4, -2.8, 2.8]];
+    blobs.forEach(([x, y, z, r], i) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), flat(S.canopy[i % S.canopy.length])); m.position.set(x, y, z); m.castShadow = true; g.add(m); });
+    [[-1, 4.8, 0, .9], [1, 4.8, 0, -.9]].forEach(([x, y, z, rz]) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(.18, .32, 2.6, 6), flat(0x6d4c41)); b.position.set(x, y, z); b.rotation.z = rz; g.add(b); });
+    // 피보나치 구 방향으로 가장 바깥 덩어리 겉면을 찾아 조금 앞에 후보점
+    const N = 160, gold = Math.PI * (3 - Math.sqrt(5)), O = new THREE.Vector3(0, 8, 0);
+    for (let i = 0; i < N; i++) {
+      const yv = 1 - (i / (N - 1)) * 1.6, rr = Math.sqrt(Math.max(0, 1 - yv * yv)), th = gold * i, dir = new THREE.Vector3(Math.cos(th) * rr, yv, Math.sin(th) * rr);
+      let best = null;
+      blobs.forEach(([x, y, z, r]) => { const oc = O.clone().sub(new THREE.Vector3(x, y, z)), b = oc.dot(dir), d = b * b - (oc.lengthSq() - r * r); if (d < 0) return; const t = -b + Math.sqrt(d); if (best == null || t > best) best = t; });
+      if (best != null && 8 + dir.y * best > 5.3) spots.push(O.clone().addScaledVector(dir, best + .75));
+    }
+    if (s === 'summer') for (let i = 0; i < 14; i++) { const p = spots[(i * 37) % spots.length]; const a = new THREE.Mesh(new THREE.SphereGeometry(.28, 8, 6), flat(0xe53935)); a.position.copy(p).multiplyScalar(.95); g.add(a); }
+  }
+  g.userData.spots = spots; return g;
+}
+function buildGround(s) {
+  const g = new THREE.Group(), S = SCENE[s];
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 48), flat(S.ground, { roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; g.add(ground);
+  const rnd = (k) => { const v = Math.sin(k * 99.13) * 43758.5; return v - Math.floor(v); };
+  for (let i = 0; i < 90; i++) {
+    const a = rnd(i) * Math.PI * 2, r = 7 + rnd(i + 7) * 30, x = Math.cos(a) * r, z = Math.sin(a) * r; let m;
+    if (s === 'spring') { m = new THREE.Mesh(new THREE.SphereGeometry(.22, 6, 4), flat([0xffffff, 0xff8fb3, 0xfff176][i % 3])); m.position.set(x, .2, z); }
+    else if (s === 'summer') { m = new THREE.Mesh(new THREE.ConeGeometry(.35, 1.1, 5), flat(0x2e7d32)); m.position.set(x, .5, z); }
+    else if (s === 'autumn') { m = new THREE.Mesh(new THREE.SphereGeometry(.6, 5, 3), flat([0xd84315, 0xffb300, 0x8d6e63][i % 3])); m.scale.y = .35; m.position.set(x, .1, z); }
+    else { m = new THREE.Mesh(new THREE.SphereGeometry(.9, 6, 4), flat(0xffffff)); m.scale.y = .4; m.position.set(x, 0, z); }
+    m.receiveShadow = true; g.add(m);
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * Math.PI * 2 + .3, r = 38, t = new THREE.Group();
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(.25, .4, 2.4, 6), flat(0x6d4c41)); tr.position.y = 1.2; t.add(tr);
+    const top = s === 'winter' ? new THREE.Mesh(new THREE.ConeGeometry(1.8, 4, 7), flat(0x1b5e20)) : new THREE.Mesh(new THREE.IcosahedronGeometry(2, 0), flat(S.canopy[i % S.canopy.length]));
+    top.position.y = s === 'winter' ? 4 : 3.6; t.add(top); t.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); g.add(t);
+  }
+  return g;
+}
+/* 날리는 것: 봄 꽃잎 · 여름 반딧불(위로 둥실) · 가을 낙엽 · 겨울 눈 */
+function buildFall(s) {
+  const f = SCENE[s].fall, n = f.n, pos = new Float32Array(n * 3), v = new Float32Array(n), TOP = 20, SP = 46;
+  for (let i = 0; i < n; i++) { pos.set([(Math.random() - .5) * SP, Math.random() * TOP, (Math.random() - .5) * SP], i * 3); v[i] = f.speed * (.6 + Math.random() * .8); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: f.size, color: f.c, map: softTex(), transparent: true, depthWrite: false, blending: s === 'summer' ? THREE.AdditiveBlending : THREE.NormalBlending }));
+  return {
+    obj: pts,
+    tick(now, dt) {
+      const P = geo.attributes.position.array;
+      for (let i = 0; i < n; i++) { P[i * 3 + 1] -= v[i] * 60 * dt; P[i * 3] += Math.sin(now / 1400 + i) * .006 * f.sway; if (P[i * 3 + 1] < 0) P[i * 3 + 1] = TOP; if (P[i * 3 + 1] > TOP) P[i * 3 + 1] = 1; }
+      geo.attributes.position.needsUpdate = true;
+    }
+  };
+}
+
+export function createTree3D(host, opt = {}) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: !!opt.snapshot });
+  renderer.setPixelRatio(Math.min(opt.maxDpr || 2, window.devicePixelRatio || 1));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.domElement.className = 'tree3d';
+  host.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(42, 1, .1, 300);
+  camera.position.set(0, 8.5, 28);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(0, 6.8, 0); controls.enableDamping = true; controls.minDistance = 8; controls.maxDistance = 42;
+  controls.maxPolarAngle = Math.PI * .49; controls.enablePan = false; controls.autoRotate = !!opt.auto; controls.autoRotateSpeed = .5;
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(800, 450), .3, .5, .9); composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+  const W = () => host.clientWidth || 800, H = () => host.clientHeight || 450;
+  function resize() {
+    renderer.setSize(W(), H()); composer.setSize(W(), H()); camera.aspect = W() / H();
+    camera.fov = camera.aspect < 1 ? 62 : camera.aspect < 1.4 ? 50 : 42;   // 세로 화면(아이패드 세워 들기)도 나무가 안 잘리게
+    camera.updateProjectionMatrix();
+  }
+  const ro = new ResizeObserver(resize); ro.observe(host); resize();
+
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x445533, 1); scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffffff, 1.2); sun.position.set(12, 20, 10); sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20 }); scene.add(sun);
+
+  let season = null, world = null, falling = null;
+  const orns = new Map();          // id → { sp, home, t0, sig }
+  let items = {};
+
+  function disposeObj(o) { o.traverse((m) => { m.geometry && m.geometry.dispose(); if (m.material) { if (m.material.map && m.material.map !== _soft) m.material.map.dispose(); m.material.dispose(); } }); }
+  function setSeason(s) {
+    if (s === season) return;
+    season = s; const S = SCENE[s];
+    if (world) { scene.remove(world.root); disposeObj(world.root); }
+    orns.clear();
+    const root = new THREE.Group(); scene.add(root);
+    const tree = buildTree(s); root.add(tree); root.add(buildGround(s));
+    falling = buildFall(s); root.add(falling.obj);
+    world = { root, tree };
+    scene.background = skyTex(S.sky[0], S.sky[1]); scene.fog = new THREE.Fog(S.fog, 30, 80);
+    hemi.intensity = S.light; sun.intensity = s === 'winter' ? .35 : 1.3; sun.color.set(s === 'autumn' ? 0xffd2a0 : 0xffffff);
+    bloom.strength = S.bloom;
+    layout(false);
+  }
+
+  /* 오너먼트 그림: 먼저 빈 모양(계절 색)으로 걸고, 썸네일이 읽히면 사진으로 바꾼다 */
+  function texFor(s, th, sp) {
+    const t = new THREE.CanvasTexture(window.ornCanvas(s, null)); t.colorSpace = THREE.SRGBColorSpace;
+    window.loadImage(th).then((im) => {
+      if (season !== s || !sp.parent) return;
+      const t2 = new THREE.CanvasTexture(window.ornCanvas(s, im)); t2.colorSpace = THREE.SRGBColorSpace; t2.anisotropy = 4;
+      const old = sp.material.map; sp.material.map = t2; sp.material.needsUpdate = true; old && old.dispose();
+    }).catch(() => {});
+    return t;
+  }
+  /** items 가 바뀔 때마다: 순서대로 자리를 다시 매기고, 없어진 것은 빼고, 새것은(animate면) 떨어뜨린다 */
+  function layout(animate) {
+    if (!world) return;
+    const ids = window.itemOrder(items), spots = world.tree.userData.spots;
+    const order = window.farthestOrder(ids.length, spots, (a, b) => a.distanceToSquared(b), new THREE.Vector3(0, 7.5, 9));
+    const keep = new Set(ids);
+    for (const [id, o] of orns) if (!keep.has(id)) { world.root.remove(o.sp); o.sp.material.map && o.sp.material.map.dispose(); o.sp.material.dispose(); orns.delete(id); }
+    const size = Math.max(1.15, 2.1 - ids.length * .009);
+    ids.forEach((id, k) => {
+      const it = items[id], home = spots[order[k]].clone();
+      if (k >= spots.length) home.add(new THREE.Vector3(.35, -.35, .35));   // 자리가 모자라면 조금 비켜서
+      let o = orns.get(id);
+      if (!o || o.sig !== it.th.length + '|' + it.th.slice(-24)) {
+        if (o) { world.root.remove(o.sp); o.sp.material.dispose(); }
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, alphaTest: .05, toneMapped: false }));
+        sp.material.map = texFor(season, it.th, sp); sp.userData.id = id;
+        const isNew = !o && animate;
+        o = { sp, home, t0: isNew ? performance.now() : 0, sig: it.th.length + '|' + it.th.slice(-24) };
+        sp.position.copy(isNew ? home.clone().add(new THREE.Vector3(0, 9, 0)) : home);
+        world.root.add(sp); orns.set(id, o);
+      }
+      o.home = home; o.sp.scale.set(size, size, 1);
+    });
+  }
+
+  /* 누르면(끌지 않고 톡) 그 오너먼트 */
+  const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let downAt = null;
+  const el = renderer.domElement;
+  el.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
+  el.addEventListener('pointerup', (e) => {
+    if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 8) return;
+    const r = el.getBoundingClientRect();
+    ptr.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ptr, camera);
+    const hit = ray.intersectObjects([...orns.values()].map((o) => o.sp))[0];
+    if (hit && opt.onPick) opt.onPick(hit.object.userData.id);
+  });
+
+  /* 카메라를 그 오너먼트 쪽으로 (나무 둘레를 돌아서) */
+  let turn = null;
+  function focus(id) {
+    const o = orns.get(id); if (!o) return;
+    const from = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
+    let to = Math.atan2(o.home.x, o.home.z), d = to - from; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
+    turn = { from, d, t0: performance.now(), dur: 1400 };
+  }
+
+  let last = performance.now(), raf = 0, alive = true;
+  function loop(now) {
+    if (!alive) return;
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    falling && falling.tick(now, dt);
+    let i = 0;
+    for (const o of orns.values()) {
+      if (o.t0) {
+        const k = Math.min(1, (now - o.t0) / 1100), e = 1 - Math.pow(1 - k, 3), bounce = Math.sin(k * Math.PI) * .6;
+        o.sp.position.copy(o.home).add(new THREE.Vector3(0, (1 - e) * 9 + bounce * (1 - k), 0)); if (k >= 1) o.t0 = 0;
+      } else { o.sp.position.copy(o.home); o.sp.position.y += Math.sin(now / 900 + i) * .05; }
+      i++;
+    }
+    if (turn) {
+      const k = Math.min(1, (now - turn.t0) / turn.dur), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      const a = turn.from + turn.d * e, dx = camera.position.x - controls.target.x, dz = camera.position.z - controls.target.z, R = Math.hypot(dx, dz);
+      camera.position.x = controls.target.x + Math.sin(a) * R; camera.position.z = controls.target.z + Math.cos(a) * R;
+      if (k >= 1) turn = null;
+    }
+    if (world && world.tree.userData.star) world.tree.userData.star.rotation.y += dt;
+    controls.update(); composer.render();
+    raf = requestAnimationFrame(loop);
+  }
+  raf = requestAnimationFrame(loop);
+
+  setSeason(opt.season || 'spring');
+  return {
+    setSeason,
+    setItems(next, o = {}) { items = next || {}; layout(!!o.animate); },
+    focus,
+    setAuto(b) { controls.autoRotate = !!b; },
+    isAuto() { return controls.autoRotate; },
+    count() { return orns.size; },
+    /** 시험·캡처용: 오너먼트 화면 위치 */
+    screenOf(id) { const o = orns.get(id); if (!o) return null; const p = o.sp.position.clone().project(camera), r = el.getBoundingClientRect(); return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height }; },
+    dispose() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); if (world) disposeObj(world.root); renderer.dispose(); el.remove(); }
+  };
+}

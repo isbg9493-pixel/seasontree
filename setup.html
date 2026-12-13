@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사계절 우리 반 나무 · 선생님 안내 · 우리 학교 연결하기</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌳</text></svg>">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="css/base.css?v=20261213a">
+<link rel="stylesheet" href="css/setup.css?v=20261213a">
+</head>
+<!-- 다른 학교 선생님용 안내: 각 선생님의 Firebase에 연결해 우리 반 기록은 그 선생님 Firebase에만 저장된다 -->
+<body>
+<div class="conn" id="conn"></div>
+<main class="s-wrap">
+  <header class="s-head">
+    <div class="s-ico">🌸🌳🍁🎄</div>
+    <p class="s-tag">다른 선생님 공유용 안내</p>
+    <h1>사계절 우리 반 나무<br><span>함께 쓰는 법 · 우리 학교 연결하기</span></h1>
+    <p class="s-lead">한 그루 <b>'우리 반 나무'</b>가 1년 동안 계절 따라 옷을 갈아입어요. 아이들이 올린 사진·그림은 그 계절 모양(꽃·열매·단풍잎·장식 구슬)으로 교실 TV의 <b>3D 나무</b>에 실시간으로 걸리고, 지난 계절은 지워지지 않고 남아 1년 학급 앨범이 돼요.</p>
+    <ul class="s-facts">
+      <li><span aria-hidden="true">💰</span><b>무료</b> Spark 요금제로 충분해요 (사진은 기기에서 작게 줄여 저장)</li>
+      <li><span aria-hidden="true">👥</span><b>한 반 1년치</b>(계절마다 6장) 약 75MB — 무료 용량 1GB 안에서 넉넉해요</li>
+      <li><span aria-hidden="true">🔒</span><b>저장 정보</b> 명단 이름·사진·한 줄 소개뿐. 구글 계정은 받지 않아요</li>
+    </ul>
+  </header>
+
+  <nav class="s-tabs" role="tablist">
+    <button type="button" role="tab" data-tab="guide" class="on">📖 앱 소개·사용법</button>
+    <button type="button" role="tab" data-tab="connect">🔥 Firebase 연결하기</button>
+  </nav>
+
+  <section id="tab-guide" class="s-guide">
+    <div class="card">
+      <h2 class="g-h">🌳 어떤 앱인가요?</h2>
+      <div class="g-grid">
+        <div class="g-item"><b>🌸 봄</b><p>벚꽃나무에 <b>꽃 모양</b>으로 걸려요. 새 학년 첫 사진, 다짐 그림.</p></div>
+        <div class="g-item"><b>🌳 여름</b><p>초록 나무에 <b>사과 열매</b>로 걸려요. 체험학습·물놀이 사진.</p></div>
+        <div class="g-item"><b>🍁 가을</b><p>단풍나무에 <b>단풍잎</b>으로 걸려요. 운동회·미술 작품 전시.</p></div>
+        <div class="g-item"><b>🎄 겨울</b><p>크리스마스트리에 <b>장식 구슬</b>로 걸려요. 한 해 마무리.</p></div>
+      </div>
+      <div class="g-flow"><span>📷 사진·🎨 그림 고르기</span><i>→</i><span>✏️ 한 줄 소개</span><i>→</i><span>🌳 나무에 걸기</span><i>→</i><span>📺 TV 3D 나무에 반짝!</span></div>
+      <p class="hint">TV 화면은 3D 나무가 천천히 돌고, 새 사진이 오면 떨어지며 걸리고 그쪽으로 카메라가 돌아가요. 오너먼트를 누르면 <b>갤러리 액자</b>로 크게 보여요.</p>
+    </div>
+
+    <div class="card">
+      <h2 class="g-h">🧑‍🏫 선생님 준비 (처음 한 번, 약 15분)</h2>
+      <ol class="g-ol">
+        <li><b>Firebase 연결</b> — <a href="#connect" data-go="connect">🔥 Firebase 연결하기</a> 탭을 따라 하면 선생님 전용 주소가 나와요. (무료)</li>
+        <li><b>선생님 화면</b>에서 교사 비밀번호 정하기 → <b>학급 만들기</b>(학급 코드 4자리가 생겨요)</li>
+        <li><b>👥 명단</b>에 이름을 한 줄에 한 명씩 붙여 넣고 저장</li>
+        <li><b>⚙️ 계절·설정</b>에서 학생 QR과 TV 주소 확인 → 교실 TV에서 <b>📺 열기</b></li>
+      </ol>
+      <p class="s-tip">💡 학생 비밀번호는 선생님이 만들지 않아요. 아이가 처음 들어올 때 <b>4자리를 스스로 정해요</b>. 잊어버리면 명단에서 [초기화].</p>
+      <p class="s-tip">💡 계절은 날짜로 저절로 바뀌어요(3~5월 봄 · 6~8월 여름 · 9~11월 가을 · 12~2월 겨울). 일찍 열거나 늦게 닫고 싶으면 설정에서 계절을 눌러 고정해요.</p>
+    </div>
+
+    <div class="card">
+      <h2 class="g-h">🔒 개인정보·안전</h2>
+      <ul class="g-ul">
+        <li>모든 기록은 <b>선생님 Firebase에만</b> 저장돼요. 아이 구글 계정은 받지 않아요(익명 로그인).</li>
+        <li>친구 얼굴이 나온 사진은 먼저 물어보고 올리도록 지도해 주세요(올리기 창에도 안내가 있어요).</li>
+        <li>선생님은 <b>🖼️ 사진 관리</b>에서 어떤 사진이든 숨기거나 뺄 수 있어요.</li>
+        <li>학부모 감상 주소는 아는 사람 누구나 볼 수 있어요. 이름을 번호로 가린 주소도 있으니 알림장·밴드처럼 학부모만 보는 곳에 올려 주세요.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2 class="g-h">❓ 자주 묻는 것</h2>
+      <details><summary>처음인데 "비밀번호가 맞지 않아요"가 떠요</summary><p>친구가 이름을 잘못 눌러 먼저 정했거나, 정하다가 끊긴 경우예요. 명단 탭의 <b>[초기화]</b>를 누르고 다시 정하게 해 주세요.</p></details>
+      <details><summary>아이패드가 느려요 / 3D가 안 떠요</summary><p>학생 화면 위의 <b>📋 2D로 보기</b>를 누르면 가벼운 2D 나무로 바뀌어요. 기능은 똑같아요.</p></details>
+      <details><summary>보안 규칙을 다시 넣으라는데요?</summary><p>앱이 업데이트되면 규칙이 바뀔 수 있어요. 선생님 화면 맨 위의 <b>🛡️ 보안 규칙</b> 카드에서 [📋 규칙 복사] → [🔥 Firebase 규칙 열기] → 붙여 넣고 [게시]하면 끝이에요.</p></details>
+    </div>
+
+    <div class="g-cta"><button class="btn main big" type="button" data-go="connect">🔥 이제 우리 학교 Firebase 연결하기 →</button></div>
+  </section>
+
+  <section id="tab-connect" hidden>
+  <ol class="s-steps">
+    <li class="card">
+      <h2><em>1</em> Firebase 프로젝트 만들기 <small>약 2분</small></h2>
+      <p><a href="https://console.firebase.google.com/" target="_blank" rel="noopener">Firebase 콘솔 ↗</a>에서 <b>프로젝트 만들기</b>를 눌러요. 이름은 <code>seasontree-학교이름</code>처럼 아무거나 괜찮아요.</p>
+      <p>중간에 나오는 <b>Gemini</b>와 <b>Google 애널리틱스</b>는 꺼도 돼요.</p>
+      <p class="s-tip">💡 학교 구글 계정은 Firebase가 막혀 있는 경우가 많아요. 안 되면 <b>개인 구글 계정</b>으로 해 주세요.</p>
+      <p class="s-tip">💡 만든 프로젝트가 목록에 안 보이면: 오른쪽 위 <b>구글 계정</b>이 맞는지 확인하고, 주소창에 <code>console.firebase.google.com/project/프로젝트ID</code>를 넣어 바로 들어가 보세요.</p>
+    </li>
+    <li class="card">
+      <h2><em>2</em> 익명 로그인 켜기 <small>약 1분</small></h2>
+      <p>왼쪽 메뉴 <b>빌드 → Authentication → 시작하기</b> → <b>로그인 방법</b> 탭 → <b>익명</b> → <b>사용 설정</b> 켜고 저장.</p>
+    </li>
+    <li class="card">
+      <h2><em>3</em> Realtime Database 만들기 <small>약 1분</small></h2>
+      <p><b>빌드 → Realtime Database → 데이터베이스 만들기</b> → 위치는 <b>싱가포르(asia-southeast1)</b> → <b>잠금 모드로 시작</b>.</p>
+      <p class="hint">"Firestore"가 아니라 "Realtime Database"예요. 이름이 비슷하니 조심! 사진 저장소(Storage)는 만들지 않아도 돼요.</p>
+    </li>
+    <li class="card">
+      <h2><em>4</em> 보안 규칙 붙여 넣기 <small>약 1분</small></h2>
+      <p>Realtime Database 화면의 <b>규칙</b> 탭에서 원래 내용을 모두 지우고, 아래 버튼으로 복사한 규칙을 붙여 넣은 뒤 <b>게시</b>를 눌러요.</p>
+      <div class="row">
+        <button class="btn main" type="button" id="copyRules">📋 보안 규칙 복사</button>
+        <button class="btn ghost" type="button" id="showRules">규칙 내용 보기</button>
+      </div>
+      <pre id="rulesBox" class="s-pre" hidden></pre>
+      <p class="hint">규칙이 하는 일: 학생은 비밀번호가 맞는 자기 이름으로만 사진을 걸고 고치고 뺄 수 있어요. 학급·명단·설정은 교사 비밀번호를 넣은 기기만 바꿔요.</p>
+    </li>
+    <li class="card">
+      <h2><em>5</em> 웹 앱 등록하고 설정값 붙여 넣기 <small>약 2분</small></h2>
+      <p>왼쪽 위 <b>⚙️ → 프로젝트 설정</b> → 아래쪽 <b>내 앱</b>에서 <b>&lt;/&gt;</b>(웹) 아이콘 → 별명 아무거나 → <b>앱 등록</b>.</p>
+      <p>화면에 나오는 <code>const firebaseConfig = { … };</code> 부분을 통째로 복사해서 아래에 붙여 넣어요.</p>
+      <label class="lbl" for="cfg">firebaseConfig 붙여 넣기
+        <textarea id="cfg" spellcheck="false" placeholder='const firebaseConfig = {
+  apiKey: "AIza...",
+  authDomain: "....firebaseapp.com",
+  databaseURL: "https://...-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "...",
+  ...
+};'></textarea>
+      </label>
+    </li>
+    <li class="card">
+      <h2><em>6</em> 연결 시험 <small>10초</small></h2>
+      <p>버튼을 누르면 실제로 연결해 보고, 빠진 단계가 있으면 알려 줘요.</p>
+      <button class="btn main big" type="button" id="test">연결 시험하기</button>
+      <div id="result" class="s-result" aria-live="polite"></div>
+    </li>
+    <li class="card">
+      <h2><em>7</em> 교사 비밀번호 정하기 <small>선생님 화면에서</small></h2>
+      <p>연결에 성공하면 나오는 <b>선생님 화면</b>에서 <b>처음 비밀번호 정하기</b>를 눌러 비밀번호(4자 이상)를 정해요. 다른 기기(교실 PC, 전자칠판)에서도 이 비밀번호로 들어가요.</p>
+      <p class="hint">비밀번호는 Firebase 안에 아무도 읽을 수 없게 저장돼요. 잊어버리면 Firebase 콘솔 → Realtime Database → 데이터에서 <code>secret</code> 항목을 지우고 다시 정하면 돼요.</p>
+    </li>
+  </ol>
+  </section>
+  <footer class="s-foot hint">사계절 우리 반 나무 · 사진과 기록은 선생님 Firebase에만 저장돼요.</footer>
+</main>
+<div id="toast" class="toast hidden"></div>
+<script>window.NO_FB_BOOT = true;</script>
+<script src="js/config.js?v=20261213a"></script>
+<script src="js/common.js?v=20261213a"></script>
+<script>
+/* 탭 바꾸기 — #guide(기본) / #connect */
+(function () {
+  function go(t) {
+    document.querySelectorAll('.s-tabs [data-tab]').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === t); b.setAttribute('aria-selected', b.dataset.tab === t); });
+    document.getElementById('tab-guide').hidden = t !== 'guide';
+    document.getElementById('tab-connect').hidden = t !== 'connect';
+    if (location.hash !== '#' + t) history.replaceState(null, '', '#' + t);
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-tab],[data-go]'); if (!b) return;
+    e.preventDefault(); go(b.dataset.tab || b.dataset.go); window.scrollTo({ top: document.querySelector('.s-tabs').offsetTop - 8, behavior: 'smooth' });
+  });
+  go(location.hash === '#connect' ? 'connect' : 'guide');
+  applySeasonTheme(autoSeason());
+})();
+</script>
+<script type="module" src="js/setup.js?v=20261213a"></script>
+</body>
+</html>

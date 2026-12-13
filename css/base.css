@@ -1,0 +1,63 @@
+/* 사계절 우리 반 나무 — 공통 디자인 (학생·TV·교사·설정 화면이 함께 쓴다)
+   강조색(--acc)은 계절마다 바뀐다(common.js applySeasonTheme). 제목 Jua · 본문 Pretendard */
+:root{
+  --acc:#F48FB1; --acc-dark:#D81B60; --season-bg:#FDEFF5;
+  --ink:#2b2b2b; --sub:#6b6f75; --bg:#f4f1ea; --card:#fffdf8; --line:#e6e0d4; --ok:#2e9d55; --bad:#d64545; --wood:#8d6e63; --wood2:#6d4c41;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;overflow-x:hidden}
+body{font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:var(--ink);background:var(--bg);touch-action:manipulation;word-break:keep-all}
+h1,h2,h3{font-family:Jua,Pretendard,sans-serif;font-weight:400}
+button{font-family:inherit;cursor:pointer;border:0;border-radius:14px;font-weight:700;transition:transform .08s,filter .15s}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:12px 18px;font-size:17px;background:#ece6da;color:var(--ink);text-decoration:none;border-radius:14px;font-weight:700}
+.btn:hover{filter:brightness(.97)}
+.btn.main{background:var(--acc-dark);color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.15)}
+.btn.soft{background:var(--acc);color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.12)}
+.btn.ghost{background:#fff;border:2px solid var(--line)}
+.btn.danger{background:#fff;color:var(--bad);border:2px solid #f2c9c9}
+.btn.big{padding:16px 24px;font-size:20px;border-radius:18px}
+.btn.sm{min-height:36px;padding:7px 12px;font-size:14px;border-radius:10px}
+input,select,textarea{font-family:inherit;font-size:17px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:#fff;color:var(--ink);outline:none;width:100%}
+input:focus,textarea:focus,select:focus{border-color:var(--acc)}
+textarea{resize:vertical;line-height:1.6}
+.card{background:var(--card);border-radius:20px;padding:20px;box-shadow:0 2px 0 rgba(0,0,0,.05),0 8px 24px rgba(0,0,0,.06)}
+.hidden{display:none!important}
+.muted{color:var(--sub)}
+.small{font-size:14px}
+.hint{font-size:14px;color:var(--sub);line-height:1.6;background:#f6f1e6;border-radius:12px;padding:10px 12px}
+.err{color:var(--bad);font-weight:700}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row.end{justify-content:flex-end}
+.row.between{justify-content:space-between}
+.toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#2b2b2bee;color:#fff;padding:14px 22px;border-radius:14px;font-size:17px;z-index:3000;max-width:90vw;white-space:pre-line;text-align:center}
+.conn{position:fixed;left:0;right:0;top:0;z-index:4000;background:var(--bad);color:#fff;text-align:center;font-weight:800;padding:6px;font-size:15px;transform:translateY(-100%);transition:transform .3s}
+.conn.bad{transform:none}
+.fail{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
+.fail-ico{font-size:80px}
+.fail h2{margin:0;font-size:28px}
+.fail p{color:var(--sub);font-size:18px;max-width:560px;line-height:1.6}
+.fadein{animation:fadein .35s ease both}
+@keyframes fadein{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.shake{animation:shake .45s}
+@keyframes shake{0%,100%{transform:none}25%{transform:translateX(-10px)}50%{transform:translateX(8px)}75%{transform:translateX(-5px)}}
+/* 창(모달) */
+.modal{position:fixed;inset:0;z-index:2000;background:rgba(30,25,20,.55);display:flex;align-items:flex-end;justify-content:center}
+.modal>.sheet{position:relative;background:#fff;width:min(640px,100%);max-height:94vh;overflow:auto;border-radius:24px 24px 0 0;padding:22px 22px calc(26px + env(safe-area-inset-bottom));animation:up .3s ease both}
+@media (min-width:760px){.modal{align-items:center}.modal>.sheet{border-radius:24px}}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.sheet h3{margin:0 0 12px;font-size:24px}
+.x{position:sticky;top:0;z-index:10;float:right;background:#f1ece2;width:40px;height:40px;border-radius:50%;font-size:18px}
+/* 🖼️ 갤러리 액자 (크게 보기) */
+.sheet.framesheet{background:#efe9dd}
+.frame{background:var(--wood);padding:14px;border-radius:8px;box-shadow:inset 0 0 0 4px var(--wood2),0 10px 26px rgba(0,0,0,.2);margin-top:8px}
+.frame .mat{background:#fff;padding:14px;display:grid;place-items:center}
+.frame .mat img{display:block;max-width:100%;max-height:62vh;object-fit:contain}
+.plate{margin-top:12px;border-radius:6px;padding:9px 12px;color:#fff;font-size:15px;line-height:1.4}
+.plate b{font:400 19px Jua,Pretendard;display:block}
+/* 2D 나무 */
+.t2d{display:block;width:100%;height:100%}
+.t2d image.mine{filter:drop-shadow(0 0 8px #fff) drop-shadow(0 0 4px var(--acc))}
+/* 계절 배지 */
+.sbadge{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;background:var(--acc);color:#fff;font-weight:800;font-size:15px}

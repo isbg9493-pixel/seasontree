@@ -1,0 +1,233 @@
+/**
+ * 교사 화면 (teacher.html)
+ *
+ *  - 교사 비밀번호: hosts/{내 uid}에 입력값을 쓰고, 규칙이 secret/pin과 같으면 '교사'로 인정(xmas-tree·골든벨과 같은 방식)
+ *  - 학급 만들기(코드 4자리 · 학년도) · 명단 · 학생 비밀번호 상태·초기화(비밀번호는 학생이 스스로 정함)
+ *  - 🖼️ 사진 관리: 계절별로 숨기기·빼기(큰 그림까지 함께 지움)
+ *  - ⚙️ 계절·설정: 계절(자동/고정) · 올리기 열기 · 감상 모드 · 계절마다 개수 · 주소·QR · 🛡️ 보안 규칙 카드 · 학급 지우기
+ */
+'use strict';
+
+var T = { classes: {}, c: '', meta: null, roster: {}, claim: {}, items: {}, tab: 'roster', ps: '', offs: [] };
+var main = function () { return $('main'); };
+
+/* 🛡️ 보안 규칙 도우미 (js/rules-card.js): 최신인지 확인 + 규칙 복사 + Firebase 규칙 화면 바로가기.
+   규칙을 바꾸면 RULES_VER 와 database.rules.json 의 _rv 를 함께 올린다 */
+var RULES_VER = 'r20261213a';
+function rulesCard(el) { if (window.RulesCard && window.FB) RulesCard.mount({ ver: RULES_VER, projectId: FB.projectId, dbURL: FB.dbURL, card: el || null, get: function (p) { return FB.get(p); } }); }
+fbReady.then(function () { rulesCard(null); boot(); }, fbFail);
+
+function boot() {
+  applySeasonTheme(autoSeason());
+  FB.get('classList').then(function (v) { T.classes = v || {}; home(); }, function () { login(); });
+}
+
+/* ───────── 로그인 ───────── */
+function login(msg) {
+  main().innerHTML = '<section class="card login fadein"><div class="big-ico">🌳</div><h1>선생님 화면</h1>' +
+    '<p class="muted">교사 비밀번호를 넣어 주세요.</p>' + (msg ? '<p class="err">' + esc(msg) + '</p>' : '') +
+    '<input id="pin" type="password" placeholder="비밀번호 (4자 이상)" autocomplete="current-password">' +
+    '<div class="row"><button class="btn main big" id="in">들어가기</button><button class="btn ghost" id="first">처음 비밀번호 정하기</button></div>' +
+    '<p class="hint">이 Firebase를 처음 쓰면 [처음 비밀번호 정하기]를 눌러요. 잊어버리면 Firebase 콘솔 → Realtime Database → 데이터에서 <code>secret</code>을 지우고 다시 정해요.</p></section>';
+  var go = function () {
+    var p = $('pin').value.trim(); if (p.length < 4) return toast('4자 이상 넣어 주세요.');
+    FB.set('hosts/' + FB.uid, p).then(function () { return FB.get('classList'); })
+      .then(function (v) { T.classes = v || {}; home(); }, function () { login('비밀번호가 맞지 않아요.'); });
+  };
+  $('in').onclick = go; $('pin').onkeydown = function (e) { if (e.key === 'Enter') go(); };
+  $('first').onclick = function () {
+    var p = $('pin').value.trim(); if (p.length < 4) return toast('정할 비밀번호를 4자 이상 넣어 주세요.');
+    FB.set('hosts/' + FB.uid, p).then(function () { return FB.set('secret/pin', p); })
+      .then(function () { toast('비밀번호를 정했어요!'); return FB.get('classList'); })
+      .then(function (v) { T.classes = v || {}; home(); }, function () { login('이미 비밀번호가 정해져 있어요. 그 비밀번호로 들어가 주세요.'); });
+  };
+}
+
+/* ───────── 학급 목록 ───────── */
+function schoolYear(d) { d = d || new Date(); return d.getMonth() + 1 >= 3 ? d.getFullYear() : d.getFullYear() - 1; }
+function home() {
+  stop();
+  var ids = Object.keys(T.classes).sort(function (a, b) { return (T.classes[b].created || 0) - (T.classes[a].created || 0); });
+  main().innerHTML = '<header class="thead"><h1>🌳 사계절 우리 반 나무 <small>선생님 화면</small></h1></header>' +
+    '<div id="rcHome"></div>' +
+    '<section class="card"><h2>학급 만들기</h2><div class="row"><input id="cname" placeholder="예: 5학년 1반" maxlength="30" style="flex:2">' +
+    '<input id="cyear" type="number" min="2020" max="2100" value="' + schoolYear() + '" style="flex:1;max-width:140px" aria-label="학년도"><button class="btn main" id="mk">만들기</button></div>' +
+    '<p class="muted small">학년도마다 새 학급을 만들어요. 지난 학급은 지우지 않으면 그대로 앨범으로 남아요.</p></section>' +
+    '<section class="card"><h2>내 학급</h2><div class="clist">' + (ids.length ? ids.map(function (c) {
+      return '<button class="cl" data-c="' + c + '"><b>' + esc(T.classes[c].name) + '</b><span>' + (T.classes[c].y ? T.classes[c].y + '학년도 · ' : '') + '코드 ' + c + '</span></button>';
+    }).join('') : '<p class="muted">아직 없어요. 위에서 학급을 만들어 주세요.</p>') + '</div></section>';
+  $('mk').onclick = makeClass;
+  main().querySelectorAll('.cl').forEach(function (b) { b.onclick = function () { openClass(b.dataset.c); }; });
+}
+function makeClass() {
+  var name = $('cname').value.trim(), y = Number($('cyear').value) || schoolYear();
+  if (!name) return toast('학급 이름을 넣어 주세요.');
+  var code; for (var i = 0; i < 50; i++) { code = String(1000 + Math.floor(Math.random() * 9000)); if (!T.classes[code]) break; }
+  var now = Date.now(), up = {};
+  up['classes/' + code + '/meta'] = { name: name, y: y, season: 'auto', open: true, locked: false, lim: LIM_DEFAULT, created: now };
+  up['classList/' + code] = { name: name, y: y, created: now };
+  FB.update('', up).then(function () { T.classes[code] = { name: name, y: y, created: now }; toast('학급을 만들었어요! 명단을 올려 주세요.'); T.tab = 'roster'; openClass(code); }, function (e) { toast('만들지 못했어요: ' + (e.code || e.message)); });
+}
+
+/* ───────── 학급 화면 ───────── */
+function stop() { T.offs.forEach(function (f) { try { f(); } catch (e) {} }); T.offs = []; }
+function openClass(c) {
+  stop(); T.c = c;
+  main().innerHTML = '<header class="thead"><button class="btn ghost sm" id="back">← 학급 목록</button><h1 id="ctitle"></h1><span class="sbadge" id="sb"></span></header>' +
+    '<nav class="ttabs">' +
+    [['roster', '👥 명단·비밀번호'], ['items', '🖼️ 사진 관리'], ['set', '⚙️ 계절·설정']].map(function (t) {
+      return '<button data-t="' + t[0] + '"' + (T.tab === t[0] ? ' class="on"' : '') + '>' + t[1] + '<span class="badge hidden" id="b_' + t[0] + '"></span></button>';
+    }).join('') + '</nav><section id="pane"></section>';
+  $('back').onclick = function () { FB.get('classList').then(function (v) { T.classes = v || {}; home(); }); };
+  main().querySelectorAll('.ttabs button').forEach(function (b) { b.onclick = function () { T.tab = b.dataset.t; main().querySelectorAll('.ttabs button').forEach(function (x) { x.classList.toggle('on', x === b); }); render(); }; });
+  var P = 'classes/' + c + '/';
+  T.offs.push(FB.on(P + 'meta', function (v) {
+    T.meta = v; if (!v) return home();
+    var s = seasonOf(v); applySeasonTheme(s);
+    $('ctitle').innerHTML = esc(v.name) + ' <small>' + (v.y ? v.y + '학년도 · ' : '') + '코드 ' + c + '</small>';
+    $('sb').textContent = SEASONS[s].ico + ' 지금 ' + SEASONS[s].name + (SEASONS[v.season] ? ' (고정)' : '');
+    if (!T.ps) T.ps = s;
+    if (T.tab === 'set' || T.tab === 'items') render();
+  }));
+  T.offs.push(FB.on(P + 'roster', function (v) { T.roster = v || {}; if (T.tab === 'roster') render(); }));
+  T.offs.push(FB.on(P + 'claim', function (v) { T.claim = v || {}; if (T.tab === 'roster') render(); }));
+  T.offs.push(FB.on(P + 'items', function (v) {
+    T.items = v || {};
+    var n = 0; SEASON_KEYS.forEach(function (s) { n += Object.keys(T.items[s] || {}).length; }); badge('items', n);
+    if (T.tab === 'items') render();
+  }));
+}
+function badge(t, n) { var b = $('b_' + t); if (!b) return; b.textContent = n; b.classList.toggle('hidden', !n); }
+function render() {
+  var p = $('pane'); if (!p) return;
+  if (T.tab === 'roster') renderRoster(p); else if (T.tab === 'items') renderItems(p); else renderSet(p);
+}
+
+/* 명단 + 비밀번호 상태 */
+function renderRoster(p) {
+  var nos = stuNos(T.roster), done = nos.filter(function (no) { return T.claim[no]; }).length;
+  p.innerHTML = '<div class="grid2">' +
+    '<section class="card"><h2>명단 올리기</h2><p class="muted small">한 줄에 한 명씩. 번호를 앞에 쓰면 그 번호로(예: <code>3 김민지</code>), 안 쓰면 순서대로 1, 2, 3…</p>' +
+    '<textarea id="rtext" rows="12" placeholder="김민지&#10;이준호&#10;박서연">' + esc(nos.map(function (no) { return Number(no) + ' ' + T.roster[no].n; }).join('\n')) + '</textarea>' +
+    '<div class="row"><button class="btn main" id="rsave">명단 저장</button><span class="muted small">이름이 같은 학생은 비밀번호·사진을 그대로 둬요.</span></div></section>' +
+    '<section class="card"><div class="row between"><h2>비밀번호 정한 학생 ' + done + ' / ' + nos.length + '</h2>' +
+    (done < nos.length && nos.length ? '<button class="btn sm ghost" id="rkall">아직인 학생 모두 초기화</button>' : '') + '</div>' +
+    '<p class="muted small">학생이 처음 들어올 때 <b>나만 아는 비밀번호 4자리</b>를 스스로 정해요. 잊어버렸거나 다른 친구가 먼저 그 이름으로 정한 것 같으면 [초기화]. (비밀번호는 선생님도 볼 수 없어요)</p>' +
+    '<table class="tbl"><thead><tr><th>번호</th><th>이름</th><th>비밀번호</th><th></th></tr></thead><tbody>' +
+    nos.map(function (no) {
+      return '<tr><td>' + Number(no) + '</td><td>' + esc(T.roster[no].n) + '</td><td>' + (T.claim[no] ? '✅ 정함' : '<span class="muted">아직</span>') + '</td>' +
+        '<td><button class="btn sm ghost" data-rk="' + no + '">초기화</button></td></tr>';
+    }).join('') + '</tbody></table></section></div>';
+  $('rsave').onclick = saveRoster;
+  if ($('rkall')) $('rkall').onclick = function () {
+    var todo = nos.filter(function (no) { return !T.claim[no]; });
+    if (!confirm('아직 못 들어간 학생 ' + todo.length + '명의 비밀번호를 초기화할까요?')) return;
+    var up = {}; todo.forEach(function (no) { up['keys/' + no] = null; });
+    FB.update('classes/' + T.c, up).then(function () { toast(todo.length + '명을 초기화했어요.'); });
+  };
+  p.querySelectorAll('[data-rk]').forEach(function (b) {
+    b.onclick = function () {
+      var no = b.dataset.rk;
+      if (!confirm(T.roster[no].n + ' 학생의 비밀번호를 초기화할까요?\n지금 접속한 기기는 나가고, 다음에 들어올 때 새 비밀번호를 정해요. (사진은 그대로 남아요)')) return;
+      var up = {}; up['keys/' + no] = null; up['claim/' + no] = null;
+      FB.update('classes/' + T.c, up).then(function () { toast('초기화했어요.'); });
+    };
+  });
+}
+function saveRoster() {
+  var lines = $('rtext').value.split(/\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+  var roster = {}, seq = 0, bad = [];
+  lines.forEach(function (ln) {
+    var m = ln.match(/^(\d{1,2})[\s.,)번]+(.+)$/), no, n;
+    if (m) { no = Number(m[1]); n = m[2].trim(); } else { no = seq + 1; n = ln; }
+    seq = Math.max(seq, no);
+    n = n.replace(/[.#$\[\]\/]/g, '').slice(0, 12);
+    if (!n || no < 1 || no > 99) { bad.push(ln); return; }
+    var key = String(no).padStart(2, '0');
+    if (roster[key]) { bad.push(ln + ' (번호 겹침)'); return; }
+    roster[key] = { n: n };
+  });
+  if (bad.length) return toast('이 줄을 확인해 주세요:\n' + bad.slice(0, 3).join('\n'), 5000);
+  if (!Object.keys(roster).length) return toast('명단이 비어 있어요.');
+  // 이름이 바뀌었거나 빠진 번호는 비밀번호·접속을 지운다 (번호가 다른 학생에게 넘어가면 안 되니까). 사진은 남긴다
+  var up = { roster: roster };
+  Object.keys(T.roster).forEach(function (no) { if (!roster[no] || roster[no].n !== T.roster[no].n) { up['keys/' + no] = null; up['claim/' + no] = null; } });
+  FB.update('classes/' + T.c, up).then(function () { toast('명단을 저장했어요. 학생들이 처음 들어올 때 비밀번호를 정해요.'); }, function (e) { toast('저장하지 못했어요: ' + (e.code || e.message)); });
+}
+
+/* 🖼️ 사진 관리: 계절 탭 → 숨기기·빼기 */
+function renderItems(p) {
+  var s = T.ps || seasonOf(T.meta), all = T.items[s] || {}, ids = itemOrder(all, { all: true }).reverse();
+  var total = 0; SEASON_KEYS.forEach(function (k) { total += Object.keys(T.items[k] || {}).length; });
+  p.innerHTML = '<section class="card"><div class="row between"><h2>사진·작품 ' + ids.length + '개 <small class="muted">(전체 ' + total + '개 · 약 ' + sizeMB() + 'MB)</small></h2>' +
+    '<div class="seg">' + SEASON_KEYS.map(function (k) { var n = Object.keys(T.items[k] || {}).length; return '<button data-ps="' + k + '"' + (k === s ? ' class="on"' : '') + '>' + SEASONS[k].ico + ' ' + SEASONS[k].name + ' <small>' + n + '</small></button>'; }).join('') + '</div></div>' +
+    '<p class="muted small">숨기면 TV와 친구 화면에서 사라지고, 올린 학생은 \'선생님이 숨겼어요\'로 봐요. 빼기는 큰 그림까지 완전히 지워요.</p>' +
+    '<div class="igrid">' + (ids.length ? ids.map(function (id) {
+      var it = all[id];
+      return '<div class="ic' + (it.hid ? ' hid' : '') + '"><button class="ith" data-view="' + esc(id) + '"><img alt="" data-th="' + esc(id) + '"></button><b>' + Number(it.no) + '. ' + esc(it.n) + '</b>' +
+        '<small>' + (it.k === 'art' ? '🎨 작품' : '📷 사진') + ' · ' + timeAgo(it.at) + '</small>' + (it.cap ? '<span class="cap">' + esc(it.cap) + '</span>' : '') +
+        '<div class="row"><button class="btn sm" data-hid="' + esc(id) + '">' + (it.hid ? '보이기' : '숨기기') + '</button><button class="btn sm danger" data-del="' + esc(id) + '">빼기</button></div></div>';
+    }).join('') : '<p class="muted">이 계절에는 아직 걸린 것이 없어요.</p>') + '</div></section>';
+  p.querySelectorAll('[data-ps]').forEach(function (b) { b.onclick = function () { T.ps = b.dataset.ps; render(); }; });
+  p.querySelectorAll('img[data-th]').forEach(function (im) { var id = im.dataset.th; ornDataURL(s, all[id].th).then(function (u) { im.src = u; }); });
+  p.querySelectorAll('[data-view]').forEach(function (b) { b.onclick = function () { showFrame(T.c, s, b.dataset.view, all[b.dataset.view]); }; });
+  p.querySelectorAll('[data-hid]').forEach(function (b) { b.onclick = function () { var id = b.dataset.hid; FB.set('classes/' + T.c + '/items/' + s + '/' + id + '/hid', all[id].hid ? null : true); }; });
+  p.querySelectorAll('[data-del]').forEach(function (b) {
+    b.onclick = function () {
+      if (!confirm('이 사진을 나무에서 완전히 뺄까요? (큰 그림까지 지워져요)')) return;
+      var up = {}; up['items/' + s + '/' + b.dataset.del] = null; up['big/' + s + '/' + b.dataset.del] = null;
+      FB.update('classes/' + T.c, up);
+    };
+  });
+}
+/** 대략 쓰는 용량: 썸네일 길이 × (1 + 큰 그림은 약 6배) — 실제 큰 그림은 안 읽고 어림 */
+function sizeMB() {
+  var ch = 0; SEASON_KEYS.forEach(function (s) { Object.keys(T.items[s] || {}).forEach(function (id) { ch += (T.items[s][id].th || '').length * 7; }); });
+  return (ch * 0.75 / 1048576).toFixed(1);
+}
+
+/* ⚙️ 계절·설정 */
+function renderSet(p) {
+  var m = T.meta || {}, cur = seasonOf(m);
+  var stu = pageURL('index.html', { c: T.c }), tv = pageURL('tree.html', { c: T.c });
+  var par = pageURL('tree.html', { c: T.c, view: 1 }), parNo = pageURL('tree.html', { c: T.c, view: 1, nm: 0 });
+  p.innerHTML = '<div id="rcBox"></div><div class="grid2">' +
+    '<section class="card"><h2>🌸🌳🍁🎄 계절</h2>' +
+    '<div class="seg big" id="seas">' + [['auto', '📅 자동']].concat(SEASON_KEYS.map(function (k) { return [k, SEASONS[k].ico + ' ' + SEASONS[k].name]; })).map(function (o) {
+      return '<button data-season="' + o[0] + '"' + ((m.season || 'auto') === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>';
+    }).join('') + '</div>' +
+    '<p class="muted small">📅 자동: 3~5월 봄 · 6~8월 여름 · 9~11월 가을 · 12~2월 겨울. 다음 계절을 일찍 열거나 늦게 닫고 싶으면 계절을 눌러 고정하고, 나중에 [자동]으로 돌려요.<br>' +
+    '지금은 <b>' + SEASONS[cur].ico + ' ' + SEASONS[cur].name + '</b> 나무예요. 지난 계절 사진은 지워지지 않고 계절 탭에 남아요.</p></section>' +
+    '<section class="card"><h2>진행</h2>' +
+    tog('open', '📷 올리기 열기', '끄면 학생이 새로 올리거나 빼거나 고칠 수 없어요.', m.open === true) +
+    tog('locked', '🔒 감상 모드', '켜면 모든 올리기가 멈추고 나무가 그대로 고정돼요.', m.locked === true) +
+    '<label class="lim">계절마다 한 학생이 걸 수 있는 개수 <input type="number" id="lim" min="1" max="20" value="' + (typeof m.lim === 'number' ? m.lim : LIM_DEFAULT) + '"></label></section>' +
+    '<section class="card"><h2>주소</h2>' +
+    '<div class="urlrow"><div id="qrS" class="qrbox"></div><div style="flex:1">' +
+    urlLine('📱 학생 주소', stu) + urlLine('📺 교실 TV', tv, true) + urlLine('👪 학부모 감상', par) + urlLine('👪 이름 가린 감상', parNo) + urlLine('📖 다른 선생님 안내', baseURL() + 'setup.html') +
+    '</div></div></section>' +
+    '<section class="card"><h2>학급</h2><div class="row"><input id="rname" value="' + esc(m.name || '') + '" maxlength="30" style="flex:1"><button class="btn" id="rn">이름 바꾸기</button></div>' +
+    '<p class="muted small" style="margin-top:14px">학년이 끝나 더 쓰지 않으면 지울 수 있어요. 사진·명단이 모두 지워지고 되돌릴 수 없어요.</p>' +
+    '<button class="btn danger" id="delc">🗑 이 학급 지우기</button></section></div>';
+  rulesCard($('rcBox'));
+  if (window.QRCode) new QRCode($('qrS'), { text: stu, width: 120, height: 120, correctLevel: QRCode.CorrectLevel.M });
+  p.querySelectorAll('[data-season]').forEach(function (b) { b.onclick = function () { FB.set('classes/' + T.c + '/meta/season', b.dataset.season).then(function () { toast('계절을 바꿨어요. 학생 화면과 TV가 바로 따라가요.'); }); }; });
+  p.querySelectorAll('[data-tog]').forEach(function (i) { i.onchange = function () { FB.set('classes/' + T.c + '/meta/' + i.dataset.tog, i.checked); }; });
+  $('lim').onchange = function () { var v = Math.max(1, Math.min(20, Number(this.value) || LIM_DEFAULT)); FB.set('classes/' + T.c + '/meta/lim', v); };
+  p.querySelectorAll('[data-copy]').forEach(function (b) { b.onclick = function () { navigator.clipboard.writeText(b.dataset.copy).then(function () { toast('주소를 복사했어요.'); }); }; });
+  $('rn').onclick = function () {
+    var n = $('rname').value.trim(); if (!n) return;
+    var up = {}; up['classes/' + T.c + '/meta/name'] = n; up['classList/' + T.c + '/name'] = n;
+    FB.update('', up).then(function () { toast('이름을 바꿨어요.'); });
+  };
+  $('delc').onclick = function () {
+    if (prompt('정말 지우려면 학급 코드 ' + T.c + ' 를 넣어 주세요.') !== T.c) return;
+    var up = {}; up['classes/' + T.c] = null; up['classList/' + T.c] = null;
+    FB.update('', up).then(function () { delete T.classes[T.c]; toast('학급을 지웠어요.'); home(); });
+  };
+}
+function tog(k, t, d, on) { return '<label class="tog"><input type="checkbox" data-tog="' + k + '"' + (on ? ' checked' : '') + '><span><b>' + t + '</b><small>' + d + '</small></span></label>'; }
+function urlLine(t, u, open) {
+  return '<div class="url"><b>' + t + '</b><code>' + esc(u) + '</code><span class="row">' +
+    '<button class="btn sm ghost" data-copy="' + esc(u) + '">복사</button>' + (open ? '<a class="btn sm soft" href="' + esc(u) + '" target="_blank" rel="noopener">열기</a>' : '') + '</span></div>';
+}

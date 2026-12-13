@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>🧊 사계절 우리 반 나무 — 3D 감상 시안</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<style>
+/* 3D 감상 시안: 교실 TV·학생 화면의 '3D 나무 보기'가 어떻게 보일지 확인하는 기준 화면 (사진은 예시 그림) */
+html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:Pretendard,system-ui,sans-serif}
+#stage{position:fixed;inset:0}
+.hud{position:fixed;left:0;right:0;top:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 14px;pointer-events:none}
+.hud h1{font:400 22px Jua,Pretendard;margin:0 8px 0 0;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.45)}
+.hud button{pointer-events:auto;border:0;border-radius:14px;padding:10px 14px;font:700 15px Pretendard;background:rgba(255,255,255,.9);color:#333;box-shadow:0 3px 10px rgba(0,0,0,.18)}
+.hud button.on{background:var(--acc,#f48fb1);color:#fff}
+.bottom{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:8px;padding:12px calc(12px + env(safe-area-inset-bottom))}
+.bottom button{border:0;border-radius:14px;padding:11px 16px;font:700 15px Pretendard;background:rgba(0,0,0,.55);color:#fff;backdrop-filter:blur(6px)}
+#banner{position:fixed;left:50%;top:70px;transform:translate(-50%,-20px);opacity:0;transition:.4s;background:rgba(255,255,255,.95);border-radius:99px;padding:10px 18px;font:700 16px Pretendard;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+#banner.show{opacity:1;transform:translate(-50%,0)}
+/* 크게 보기: 갤러리 액자 */
+#view{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.55);z-index:5}
+#view.show{display:grid}
+.frame{width:min(86vw,520px);background:#8d6e63;padding:14px;border-radius:8px;box-shadow:inset 0 0 0 4px #6d4c41,0 16px 40px rgba(0,0,0,.4)}
+.frame .mat{background:#fff;padding:16px}
+.frame canvas{width:100%;display:block}
+.plate{margin-top:12px;border-radius:6px;padding:9px 12px;color:#fff;font-size:15px}
+.plate b{font:400 19px Jua;display:block}
+.err{position:fixed;inset:0;display:grid;place-items:center;color:#fff;font:600 17px Pretendard;text-align:center;padding:20px}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div class="hud">
+  <h1>🧊 사계절 우리 반 나무</h1>
+  <button data-s="spring">🌸 봄</button><button data-s="summer">🌳 여름</button>
+  <button data-s="autumn">🍁 가을</button><button data-s="winter">🎄 겨울</button>
+</div>
+<div class="bottom">
+  <button id="add">＋ 예시 사진 걸기</button>
+  <button id="spin">⏸ 멈추기</button>
+</div>
+<div id="banner"></div>
+<div id="view"><div class="frame"><div class="mat"><canvas id="big" width="800" height="600"></canvas></div><div class="plate" id="plate"></div></div></div>
+
+<script type="module">
+/* ───────────────────────────────────────────────────────────────
+ * 3D 감상 시안 — 실제 앱(js/tree3d.js)의 기준이 되는 장면
+ *  · 계절마다 나무 모양·땅·하늘·날리는 것(꽃잎/반딧불/낙엽/눈)이 바뀐다
+ *  · 사진 오너먼트 = 캔버스에 '계절 모양으로 오린 사진 + 테두리'를 그려 Sprite 로 건다(늘 카메라를 봄 → 사진이 잘 보임)
+ *  · 자리 = 수관 겉면 후보점 중 '이미 걸린 것과 가장 먼 점'(xmas-tree farthestPick 과 같은 생각)
+ *  · 끌어서 돌려 보기·확대, TV 는 천천히 저절로 돈다. 오너먼트를 누르면 갤러리 액자로 크게
+ * ─────────────────────────────────────────────────────────────── */
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+/* 계절 표 (design.html·CLAUDE.md 4장과 같은 색) */
+const SEASONS = {
+  spring: { name:'봄', acc:'#F48FB1', sky:['#BFE6FF','#FDEFF5'], fog:0xf6e9f0, ground:0xa8dc8f, canopy:[0xf8bbd0,0xf48fb1,0xfce4ec], rim:'#F06292', plate:'#D81B60', fall:{c:0xffc1d9,n:260,size:.32,speed:.012,sway:.9}, bloom:.18, light:1.1 },
+  summer: { name:'여름', acc:'#43A047', sky:['#6EC6FF','#DDF4FF'], fog:0xd7efff, ground:0x4caf50, canopy:[0x2e7d32,0x43a047,0x66bb6a], rim:'#C62828', plate:'#2E7D32', fall:{c:0xfff59d,n:120,size:.22,speed:-.002,sway:1.4}, bloom:.22, light:1.35 },
+  autumn: { name:'가을', acc:'#E65100', sky:['#FFB877','#FFF1DE'], fog:0xffe2c2, ground:0xa1887f, canopy:[0xe65100,0xf57c00,0xd84315,0xffb300], rim:'#8D2B0B', plate:'#BF360C', fall:{c:0xff8f3a,n:220,size:.42,speed:.02,sway:1.2}, bloom:.2, light:1.15 },
+  winter: { name:'겨울', acc:'#FFC107', sky:['#0D1B3E','#2A3D6E'], fog:0x1a2647, ground:0xeef3fa, canopy:[0x1b5e20,0x2e7d32], rim:'#FFC107', plate:'#1A237E', fall:{c:0xffffff,n:500,size:.35,speed:.035,sway:.6}, bloom:.65, light:.75 }
+};
+
+/* 예시 사진(실제 앱에서는 학생 썸네일) */
+const SAMPLE = [['#90CAF9','⚽','운동장에서 축구'],['#FFCC80','🎨','미술 시간'],['#A5D6A7','🏃','이어달리기'],['#CE93D8','📚','도서관 가는 길'],
+  ['#80DEEA','🎵','리코더 합주'],['#FFAB91','🍙','현장체험학습 점심'],['#B39DDB','🎤','학급 발표회'],['#F48FB1','🤝','짝꿍이랑'],
+  ['#9FA8DA','🧪','과학 실험'],['#C5E1A5','🏀','체육 대회'],['#FFE082','🌈','비 갠 날'],['#B2DFDB','🐟','통영 바다']];
+const NAMES = ['민지','하준','서윤','지호','도윤','서아','예준','하린','시우','지우','주원','유나'];
+function drawSample(x, w, h, i) {
+  const s = SAMPLE[i % SAMPLE.length];
+  x.fillStyle = s[0]; x.fillRect(0, 0, w, h);
+  x.fillStyle = 'rgba(255,255,255,.55)'; x.beginPath(); x.ellipse(w * .5, h * 1.05, w * .8, h * .38, 0, 0, 7); x.fill();
+  x.font = `${Math.round(h * .5)}px "Apple Color Emoji","Segoe UI Emoji",sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(s[1], w * .5, h * .5);
+}
+
+/* 계절 모양 길 그리기 (0~1 좌표를 S 크기로) */
+function shapePath(x, s, S) {
+  x.beginPath();
+  if (s === 'spring') { for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + k * 2 * Math.PI / 5; x.moveTo(S * (.5 + .26 * Math.cos(a)) + S * .25, S * (.5 + .26 * Math.sin(a))); x.arc(S * (.5 + .26 * Math.cos(a)), S * (.5 + .26 * Math.sin(a)), S * .25, 0, 7); } x.moveTo(S * .8, S * .5); x.arc(S * .5, S * .5, S * .3, 0, 7); }
+  else if (s === 'summer') { const P = (a, b) => [a * S, b * S]; x.moveTo(...P(.5, .2)); x.bezierCurveTo(...P(.62, .08), ...P(.98, .1), ...P(.98, .5)); x.bezierCurveTo(...P(.98, .82), ...P(.74, 1), ...P(.5, .94)); x.bezierCurveTo(...P(.26, 1), ...P(.02, .82), ...P(.02, .5)); x.bezierCurveTo(...P(.02, .1), ...P(.38, .08), ...P(.5, .2)); }
+  else if (s === 'autumn') { const pts = [.5,0,.58,.18,.68,.12,.66,.32,.86,.2,.82,.38,1,.42,.84,.56,.9,.68,.66,.64,.62,.82,.53,.72,.53,.98,.47,.98,.47,.72,.38,.82,.34,.64,.1,.68,.16,.56,0,.42,.18,.38,.14,.2,.34,.32,.32,.12,.42,.18]; for (let i = 0; i < pts.length; i += 2) (i ? x.lineTo : x.moveTo).call(x, pts[i] * S, pts[i + 1] * S); }
+  else { x.arc(S * .5, S * .55, S * .43, 0, 7); }
+  x.closePath();
+}
+/* 오너먼트 그림: 테두리(같은 모양 조금 크게) → 사진(모양대로 오림) → 장식(꽃술·꼭지·고리) */
+function ornTexture(s, i) {
+  const S = 256, P = 14, c = document.createElement('canvas'); c.width = c.height = S + P * 2;
+  const x = c.getContext('2d');
+  x.save(); x.translate(P - 8, P - 8); x.scale((S + 16) / S, (S + 16) / S); shapePath(x, s, S); x.fillStyle = SEASONS[s].rim; x.fill(); x.restore();
+  x.save(); x.translate(P, P); shapePath(x, s, S); x.clip(); drawSample(x, S, S, i); x.restore();
+  x.save(); x.translate(P, P);
+  if (s === 'spring') { x.fillStyle = '#FFF59D'; x.strokeStyle = '#F06292'; x.lineWidth = 4; x.beginPath(); x.arc(S * .5, S * .5, S * .08, 0, 7); x.fill(); x.stroke(); }
+  if (s === 'summer') { x.strokeStyle = '#5D4037'; x.lineWidth = 9; x.beginPath(); x.moveTo(S * .5, S * .2); x.quadraticCurveTo(S * .52, S * .06, S * .58, S * .02); x.stroke(); x.fillStyle = '#7CB342'; x.beginPath(); x.ellipse(S * .7, S * .07, S * .13, S * .05, -.4, 0, 7); x.fill(); }
+  if (s === 'winter') { x.fillStyle = '#FFC107'; x.fillRect(S * .42, S * .06, S * .16, S * .09); x.strokeStyle = '#FFC107'; x.lineWidth = 6; x.beginPath(); x.arc(S * .5, S * .03, S * .05, 0, 7); x.stroke();
+    x.fillStyle = 'rgba(255,255,255,.45)'; x.beginPath(); x.ellipse(S * .34, S * .36, S * .09, S * .05, -.7, 0, 7); x.fill(); }
+  x.restore();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+
+/* ───────── 장면 ───────── */
+const host = document.getElementById('stage');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias: true }); }
+catch (e) { host.innerHTML = '<div class="err">이 기기에서는 3D를 그릴 수 없어요.<br>실제 앱에서는 2D 나무로 보여 줘요.</div>'; throw e; }
+renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+host.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, 1, .1, 300);
+camera.position.set(0, 8.5, 28);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 6.8, 0); controls.enableDamping = true; controls.minDistance = 9; controls.maxDistance = 40;
+controls.maxPolarAngle = Math.PI * .49; controls.autoRotate = true; controls.autoRotateSpeed = .6; controls.enablePan = false;
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(800, 450), .3, .5, .9); composer.addPass(bloom);
+composer.addPass(new OutputPass());
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); composer.setSize(w, h); camera.aspect = w / h;
+  camera.fov = w / h < 1 ? 60 : 42; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0x445533, 1); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, 1.2); sun.position.set(12, 20, 10); sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20 }); scene.add(sun);
+
+let world = null, falling = null, orns = [], season = 'spring';
+const soft = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 30); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+
+function skyTex(a, b) { const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.fillRect(0, 0, 4, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+const flat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: .85, ...o });
+
+/* 계절 나무: 둥근 수관(봄·여름·가을) 또는 원뿔 트리(겨울). spots = 오너먼트 후보점(수관 겉면) */
+function buildTree(s) {
+  const g = new THREE.Group(), S = SEASONS[s], spots = [];
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.55, .9, s === 'winter' ? 2.2 : 5.2, 9), flat(0x6d4c41));
+  trunk.position.y = s === 'winter' ? 1.1 : 2.6; trunk.castShadow = true; g.add(trunk);
+  if (s === 'winter') {
+    [[2.2, 5.2, 5.4], [5.3, 4.2, 4.6], [8.0, 3.0, 3.8]].forEach(([y, r, h], i) => {
+      const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 10), flat(S.canopy[i % 2])); m.position.y = y + h / 2; m.castShadow = true; g.add(m); });
+    const star = (() => { const sh = new THREE.Shape(); for (let k = 0; k < 10; k++) { const a = Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? .38 : .9; k ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+      const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: .25, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: 0xffd34d, emissive: 0xffb000, emissiveIntensity: 1.8 })); m.geometry.center(); return m; })();
+    star.position.y = 12.3; g.add(star); g.userData.star = star;
+    // 원뿔 겉면 후보점: 높이마다 둘레를 돌며
+    for (let h = 2.8; h < 11.2; h += .95) { const r = Math.max(.6, 5.2 * (1 - (h - 2.2) / 9.6)) + .45, n = Math.max(4, Math.round(r * 2.6));
+      for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + h; spots.push(new THREE.Vector3(Math.sin(a) * r, h, Math.cos(a) * r)); } }
+    // 반짝이 전구
+    const cols = [0xff4d5e, 0xffd34d, 0x6fd3ff, 0x8dff8a];
+    for (let i = 0; i < 90; i++) { const t = i / 90, h = 2.4 + t * 9.2, r = 5.2 * (1 - (h - 2.2) / 9.6) + .05, a = t * Math.PI * 2 * 5;
+      const b = new THREE.Mesh(new THREE.SphereGeometry(.09, 6, 4), new THREE.MeshStandardMaterial({ color: cols[i % 4], emissive: cols[i % 4], emissiveIntensity: 2.4 }));
+      b.position.set(Math.sin(a) * r, h, Math.cos(a) * r); g.add(b); }
+  } else {
+    // 둥근 수관: 큰 덩어리 몇 개(로우폴리 공) — 덩어리 겉면에서 후보점을 뽑는다
+    const blobs = [[0, 8.2, 0, 4.4], [-3.2, 6.6, .6, 3], [3.2, 6.6, -.4, 3], [-1.4, 9.8, -1.2, 2.8], [1.6, 9.6, 1.2, 2.8], [0, 6.2, 2.6, 2.8], [0, 6.4, -2.8, 2.8]];
+    blobs.forEach(([x, y, z, r], i) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), flat(S.canopy[i % S.canopy.length])); m.position.set(x, y, z); m.castShadow = true; g.add(m); });
+    // 가지
+    [[-1, 4.8, 0, .9], [1, 4.8, 0, -.9]].forEach(([x, y, z, rz]) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(.18, .32, 2.6, 6), flat(0x6d4c41)); b.position.set(x, y, z); b.rotation.z = rz; g.add(b); });
+    // 피보나치 구로 겉면 점을 고르고, 가장 바깥 덩어리 표면 조금 앞에 둔다
+    const N = 160, gold = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < N; i++) { const yv = 1 - (i / (N - 1)) * 1.6, rr = Math.sqrt(1 - yv * yv), th = gold * i, dir = new THREE.Vector3(Math.cos(th) * rr, yv, Math.sin(th) * rr);
+      let best = null; blobs.forEach(([x, y, z, r]) => { const c = new THREE.Vector3(x, y, z), o = new THREE.Vector3(0, 8, 0); // 중심에서 dir 방향으로 이 덩어리 겉면까지
+        const oc = o.clone().sub(c), b = oc.dot(dir), q = oc.lengthSq() - r * r, d = b * b - q; if (d < 0) return; const t = -b + Math.sqrt(d); if (!best || t > best) best = t; });
+      if (best && 8 + dir.y * best > 5.3) spots.push(new THREE.Vector3(0, 8, 0).addScaledVector(dir, best + .75)); }
+    if (s === 'summer') for (let i = 0; i < 14; i++) { const p = spots[(i * 37) % spots.length]; const a = new THREE.Mesh(new THREE.SphereGeometry(.28, 8, 6), flat(0xe53935)); a.position.copy(p).multiplyScalar(.97); g.add(a); }
+  }
+  g.userData.spots = spots; return g;
+}
+
+/* 땅 장식: 봄 꽃밭 · 여름 풀숲 · 가을 낙엽 더미 · 겨울 눈 더미 */
+function buildGround(s) {
+  const g = new THREE.Group(), S = SEASONS[s];
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 48), flat(S.ground, { roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; g.add(ground);
+  const rnd = (k) => { const v = Math.sin(k * 99.13) * 43758.5; return v - Math.floor(v); };
+  for (let i = 0; i < 90; i++) { const a = rnd(i) * Math.PI * 2, r = 7 + rnd(i + 7) * 30, x = Math.cos(a) * r, z = Math.sin(a) * r; let m;
+    if (s === 'spring') { m = new THREE.Mesh(new THREE.SphereGeometry(.22, 6, 4), flat([0xffffff, 0xff8fb3, 0xfff176][i % 3])); m.position.set(x, .2, z); }
+    else if (s === 'summer') { m = new THREE.Mesh(new THREE.ConeGeometry(.35, 1.1, 5), flat(0x2e7d32)); m.position.set(x, .5, z); }
+    else if (s === 'autumn') { m = new THREE.Mesh(new THREE.SphereGeometry(.6, 5, 3), flat([0xd84315, 0xffb300, 0x8d6e63][i % 3])); m.scale.y = .35; m.position.set(x, .1, z); }
+    else { m = new THREE.Mesh(new THREE.SphereGeometry(.9, 6, 4), flat(0xffffff)); m.scale.y = .4; m.position.set(x, 0, z); }
+    m.receiveShadow = true; g.add(m); }
+  // 작은 나무들(먼 곳): 계절 색 그대로
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + .3, r = 38, t = new THREE.Group();
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(.25, .4, 2.4, 6), flat(0x6d4c41)); tr.position.y = 1.2; t.add(tr);
+    const top = s === 'winter' ? new THREE.Mesh(new THREE.ConeGeometry(1.8, 4, 7), flat(0x1b5e20)) : new THREE.Mesh(new THREE.IcosahedronGeometry(2, 0), flat(S.canopy[i % S.canopy.length]));
+    top.position.y = s === 'winter' ? 4 : 3.6; t.add(top); t.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); g.add(t); }
+  return g;
+}
+
+/* 날리는 것: 봄 꽃잎 · 여름 반딧불(위로 둥실) · 가을 낙엽 · 겨울 눈 */
+function buildFall(s) {
+  const f = SEASONS[s].fall, n = f.n, pos = new Float32Array(n * 3), v = new Float32Array(n), TOP = 20, SP = 46;
+  for (let i = 0; i < n; i++) { pos.set([(Math.random() - .5) * SP, Math.random() * TOP, (Math.random() - .5) * SP], i * 3); v[i] = f.speed * (.6 + Math.random() * .8); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: f.size, color: f.c, map: soft, transparent: true, depthWrite: false,
+    blending: s === 'summer' ? THREE.AdditiveBlending : THREE.NormalBlending }));
+  return { obj: pts, tick(now, dt) { const P = geo.attributes.position.array;
+    for (let i = 0; i < n; i++) { P[i * 3 + 1] -= v[i] * 60 * dt; P[i * 3] += Math.sin(now / 1400 + i) * .006 * f.sway;
+      if (P[i * 3 + 1] < 0) P[i * 3 + 1] = TOP; if (P[i * 3 + 1] > TOP) P[i * 3 + 1] = 1; }
+    geo.attributes.position.needsUpdate = true; } };
+}
+
+/* 오너먼트 걸기: 후보점 중 이미 걸린 것과 가장 먼 점 */
+function farthest(spots, used) {
+  let best = spots[0], bd = -1;
+  for (const p of spots) { let d = Infinity; for (const u of used) d = Math.min(d, p.distanceToSquared(u)); if (!used.length) d = -p.y; if (d > bd) { bd = d; best = p; } }
+  return best;
+}
+function addOrn(i, animate) {
+  const spots = world.tree.userData.spots, used = orns.map(o => o.home);
+  const home = farthest(spots, used).clone();
+  const mat = new THREE.SpriteMaterial({ map: ornTexture(season, i), transparent: true, depthWrite: true, alphaTest: .05, toneMapped: false });
+  const sp = new THREE.Sprite(mat); const size = Math.max(1.3, 2.1 - orns.length * .015); sp.scale.set(size, size, 1);
+  sp.userData = { i, name: NAMES[i % NAMES.length], no: (i % 18) + 1 };
+  sp.position.copy(animate ? home.clone().add(new THREE.Vector3(0, 9, 0)) : home);
+  world.root.add(sp);
+  const o = { sp, home, t0: animate ? performance.now() : 0 }; orns.push(o);
+  if (animate) banner(`🌟 ${sp.userData.no}번 ${sp.userData.name} — 새 사진이 걸렸어요!`);
+  return o;
+}
+
+function setSeason(s) {
+  season = s; const S = SEASONS[s];
+  document.documentElement.style.setProperty('--acc', S.acc);
+  document.querySelectorAll('[data-s]').forEach(b => b.classList.toggle('on', b.dataset.s === s));
+  if (world) { scene.remove(world.root); world.root.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose?.(); o.material?.dispose?.(); }); }
+  const root = new THREE.Group(); scene.add(root);
+  const tree = buildTree(s); root.add(tree); root.add(buildGround(s));
+  falling = buildFall(s); root.add(falling.obj);
+  world = { root, tree }; orns = [];
+  scene.background = skyTex(...S.sky); scene.fog = new THREE.Fog(S.fog, 30, 80);
+  hemi.intensity = S.light; sun.intensity = s === 'winter' ? .35 : 1.3; sun.color.set(s === 'autumn' ? 0xffd2a0 : 0xffffff);
+  bloom.strength = S.bloom;
+  for (let i = 0; i < 12; i++) addOrn(i, false);
+}
+
+/* 누르면 갤러리 액자로 크게 */
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let downAt = null;
+renderer.domElement.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;   // 끌기는 돌려 보기
+  ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects(orns.map(o => o.sp))[0]; if (!hit) return;
+  const u = hit.object.userData, x = document.getElementById('big').getContext('2d'); drawSample(x, 800, 600, u.i);
+  const p = document.getElementById('plate'); p.style.background = SEASONS[season].plate;
+  p.innerHTML = `<b>${SAMPLE[u.i % SAMPLE.length][2]}</b>${u.no}번 ${u.name}`;
+  document.getElementById('view').classList.add('show');
+});
+document.getElementById('view').onclick = () => document.getElementById('view').classList.remove('show');
+
+let bT = 0; function banner(t) { const b = document.getElementById('banner'); b.textContent = t; b.classList.add('show'); clearTimeout(bT); bT = setTimeout(() => b.classList.remove('show'), 2600); }
+document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => setSeason(b.dataset.s));
+document.getElementById('add').onclick = () => addOrn(orns.length, true);
+document.getElementById('spin').onclick = e => { controls.autoRotate = !controls.autoRotate; e.target.textContent = controls.autoRotate ? '⏸ 멈추기' : '▶ 돌리기'; };
+
+/* 첫 계절 = 오늘 날짜로 (3~5 봄·6~8 여름·9~11 가을·12~2 겨울), 주소 ?s=autumn 으로 바꿔 볼 수 있음 */
+const m = new Date().getMonth() + 1;
+const q = new URLSearchParams(location.search).get('s');
+setSeason(SEASONS[q] ? q : m >= 3 && m <= 5 ? 'spring' : m <= 8 && m >= 6 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter');
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  falling?.tick(now, dt);
+  // 새 오너먼트: 위에서 떨어져 통 튀며 자리 잡기
+  orns.forEach(o => { if (!o.t0) return; const k = Math.min(1, (now - o.t0) / 1100), e = 1 - Math.pow(1 - k, 3), bounce = Math.sin(k * Math.PI) * .6;
+    o.sp.position.copy(o.home).add(new THREE.Vector3(0, (1 - e) * 9 + bounce * (1 - k), 0)); if (k >= 1) o.t0 = 0; });
+  // 오너먼트가 살랑살랑
+  orns.forEach((o, i) => { if (!o.t0) o.sp.position.y = o.home.y + Math.sin(now / 900 + i) * .05; });
+  if (world.tree.userData.star) world.tree.userData.star.rotation.y += dt;
+  controls.update(); composer.render();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+window.__st = { setSeason, addOrn: () => addOrn(orns.length, true), count: () => orns.length, camera, controls };
+</script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+/* 학생 화면 (아이패드 기준, 휴대폰도 됨) */
+body{background:var(--season-bg)}
+.app{max-width:1100px;margin:auto;padding:14px 14px calc(30px + env(safe-area-inset-bottom))}
+.gate{max-width:460px;margin:8vh auto 0;text-align:center;display:flex;flex-direction:column;gap:12px}
+.gate.wide{max-width:760px}
+.gate h1,.gate h2{margin:0;font-size:30px}
+.gate-ico{font-size:70px}
+.gate #code{font-size:30px;text-align:center;letter-spacing:.3em}
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin:6px 0}
+.nm{background:#fff;border:2px solid var(--line);padding:12px 8px;font-size:19px;display:flex;flex-direction:column;gap:2px}
+.nm small{font-size:12px;color:var(--sub);font-weight:600}
+.nm.fresh{border-style:dashed}
+.keyin{font-size:28px;text-align:center;letter-spacing:.4em}
+/* 머리 */
+.shead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.shead .cn{font-size:17px}
+.shead .me{margin-left:auto;font-weight:800;background:#fff;border-radius:99px;padding:6px 12px}
+.stabs{display:flex;gap:8px;overflow-x:auto;margin-bottom:10px;padding-bottom:2px}
+.stabs button{background:#fff;border:2px solid var(--line);padding:8px 14px;font-size:15px;white-space:nowrap}
+.stabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.stabs small{opacity:.75}
+/* 나무 무대 */
+.stage{position:relative;width:100%;aspect-ratio:16/10;max-height:68vh;border-radius:22px;overflow:hidden;background:#dfe9ef;box-shadow:0 8px 26px rgba(0,0,0,.12)}
+@media (orientation:portrait){.stage{aspect-ratio:4/5}}
+.stage canvas.tree3d{display:block;width:100%!important;height:100%!important;touch-action:none}
+.stage .t2d{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.stage-msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--sub);font-weight:700}
+.tip{font-size:13px;color:var(--sub);margin:6px 4px 12px}
+/* 올리기 단추 */
+.acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.acts .art{background:#7E57C2;color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.12)}
+.acts .cnt{margin-left:auto;background:#fff;border-radius:99px;padding:8px 14px;font-weight:700}
+.acts .hint{flex:1}
+/* 내가 건 것 */
+.mine h2{margin:0 0 10px;font-size:22px}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px}
+.mi{background:#fff;border:2px solid var(--line);padding:8px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;font-weight:600}
+.mi img{width:88px;height:88px}
+.mi span{color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.mi.hid{opacity:.55}
+.mi em{font-style:normal;color:var(--bad);font-size:12px}
+/* 올리기 창 */
+.pickfile{display:block;position:relative;margin:10px 0}
+.pickfile input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.pickfile span{display:flex;justify-content:center;align-items:center;min-height:64px;border:3px dashed var(--acc);border-radius:16px;font-weight:800;font-size:19px;color:var(--acc-dark);background:var(--season-bg)}
+.prev{display:flex;gap:14px;align-items:center;margin:6px 0 12px}
+.prev canvas{width:120px;height:120px}
+.pinfo{font-weight:700;line-height:1.5}
+@media (max-width:560px){
+  .app{padding:10px 10px 24px}
+  .shead .me{margin-left:0}
+  .acts .btn.big{flex:1;font-size:17px;padding:14px 10px}
+  .acts .cnt{margin-left:0}
+}
