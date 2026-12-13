@@ -22,7 +22,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { makeHouse, makeEasel, buildRoom, loadTex, VILLAGE_R, EASEL_R, ROOF } from './village3d.js?v=20261213c';
+import { makeHouse, makeEasel, buildRoom, loadTex, VILLAGE_R, EASEL_R, ROOF } from './village3d.js?v=20261213d';
 
 /* 계절 장면 값 (색은 design3d.html 과 같음) */
 const SCENE = {

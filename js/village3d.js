@@ -42,6 +42,20 @@ export function makeSign(text, sub, mine) {
   sp.scale.set(3.4, 1.06, 1); sp.renderOrder = 5; return sp;
 }
 
+/** 벽에 붙는 명판(판자): 스프라이트와 달리 카메라 쪽으로 돌지 않아 벽 뒤로 잘려 들어가지 않는다 — 집 안 제목·액자 이름표 */
+export function makePlate(text, sub, w, h) {
+  const tex = canvasTex(512, Math.round(512 * h / w), (x, W, H) => {
+    rr(x, 6, 6, W - 12, H - 12, Math.min(36, H / 3)); x.fillStyle = 'rgba(255,255,255,.96)'; x.fill();
+    x.lineWidth = 7; x.strokeStyle = '#8d6e63'; x.stroke();
+    x.fillStyle = '#3b2a20'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    let fs = Math.round(H * (sub ? .36 : .46)); x.font = '800 ' + fs + 'px ' + FONT;
+    while (x.measureText(text).width > W - 40 && fs > 14) { fs -= 2; x.font = '800 ' + fs + 'px ' + FONT; }   // 긴 이름은 글자를 줄여서 한 줄에
+    x.fillText(text, W / 2, sub ? H * .4 : H / 2);
+    if (sub) { x.font = '700 ' + Math.round(H * .22) + 'px ' + FONT; x.fillStyle = '#7a6255'; x.fillText(sub, W / 2, H * .74); }
+  });
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false }));
+}
+
 /** 학생 집: 몸통·지붕·문·창 + 앞벽에 가장 최근 작품 작은 액자 + 이름 간판. 앞(+z)이 광장 쪽을 보게 돌려서 놓는다 */
 export function makeHouse(no, name, color, info, mine) {
   const g = new THREE.Group(), pick = { kind: 'house', no };
@@ -95,7 +109,7 @@ export function buildRoom(title, works, getBig) {
   sc.add(new THREE.HemisphereLight(0xfff6e8, 0x5a4636, 1.1));
   const lamp = new THREE.PointLight(0xffe2b0, 40, 30); lamp.position.set(0, Hh - .4, 0); sc.add(lamp);
   // 제목 간판
-  const t = makeSign(title, works.length ? '작품 ' + works.length + '점' : '아직 작품이 없어요', false); t.scale.set(5, 1.56, 1); t.position.set(0, Hh - .85, -D / 2 + .15); sc.add(t);
+  const t = makePlate(title, works.length ? '작품 ' + works.length + '점' : '아직 작품이 없어요', 5, 1.4); t.position.set(0, Hh - .95, -D / 2 + .04); sc.add(t);
   // 액자 자리: 뒤벽 4 → 왼벽 4 → 오른벽 4
   const slots = [];
   [-5.4, -1.8, 1.8, 5.4].forEach((x) => slots.push({ p: new THREE.Vector3(x, 2.2, -D / 2 + .08), ry: 0 }));
@@ -111,7 +125,7 @@ export function buildRoom(title, works, getBig) {
     const mat = new THREE.Mesh(new THREE.PlaneGeometry(fw + .2, fh + .2), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false })); mat.position.z = .06;
     const pic = new THREE.Mesh(new THREE.PlaneGeometry(fw, fh), new THREE.MeshBasicMaterial({ color: 0xeeeeee, toneMapped: false })); pic.position.z = .07;
     [frame, mat, pic].forEach((m) => { m.userData.pick = pick; g.add(m); });
-    if (wk.cap) { const lb = makeSign(wk.cap.slice(0, 14), '', false); lb.scale.set(2.2, .69, 1); lb.position.set(0, -(fh / 2) - .7, .1); g.add(lb); }
+    if (wk.cap) { const lb = makePlate(wk.cap.slice(0, 20), '', 2.3, .5); lb.position.set(0, -(fh / 2) - .55, .03); g.add(lb); }
     // 정사각 썸네일 먼저(가운데만 보이게 비율 유지는 큰 그림에서) → 큰 그림
     loadTex(wk.th).then((tx) => { if (alive.on && tx && !pic.material.map) { pic.material.map = tx; pic.material.color.set(0xffffff); pic.material.needsUpdate = true; } });
     if (getBig) getBig(wk.no, wk.id).then((src) => loadTex(src)).then((tx) => {
