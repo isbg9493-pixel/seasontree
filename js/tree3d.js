@@ -15,6 +15,10 @@
  *  · 자리 = 수관 겉면 후보점 중 '이미 걸린 것과 가장 먼 점'(farthestOrder, 올린 순서대로) → 새 작품이 와도 앞사람 자리는 그대로
  *  · 끌어서 돌려 보기·두 손가락 확대(OrbitControls). auto 면 천천히 저절로 돈다(TV)
  *  · 오너먼트를 누르면(끌지 않고 톡) opt.onPick(id) → 화면 쪽에서 갤러리 액자로 크게
+ *  🚶 둘러보기(1인칭, 2026-12-13 — xmas-tree 와 같은 조작): T.setMode('walk'|'orbit') · T.getMode()
+ *    조이스틱/WASD 이동 · 끌어서 둘러보기 · [▲][▼]/Space·Shift 위아래 날기 · Ctrl 빠르게 · 휠·두 손가락 = 망원
+ *    나무·집·이젤에 부딪히고, 집 문 앞(땅 가까이)에서 [들어가기] → opt.onHouse(no)(화면 쪽 '🚪 밖으로' 띠와 같은 길).
+ *    집 안 미술관에서도 걸어 다니고, 밖으로 나오면 그 집 문 앞에서 나무 쪽을 보며 선다.
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -22,7 +26,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { makeHouse, makeEasel, buildRoom, loadTex, VILLAGE_R, EASEL_R, ROOF } from './village3d.js?v=20261213d';
+import { makeHouse, makeEasel, buildRoom, loadTex, VILLAGE_R, EASEL_R, ROOF } from './village3d.js?v=20261213e';
 
 /* 계절 장면 값 (색은 design3d.html 과 같음) */
 const SCENE = {
@@ -51,9 +55,11 @@ function buildTree(s) {
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.55, .9, s === 'winter' ? 2.2 : 5.2, 9), flat(0x6d4c41));
   trunk.position.y = s === 'winter' ? 1.1 : 2.6; trunk.castShadow = true; g.add(trunk);
   if (s === 'winter') {
-    [[2.2, 5.2, 5.4], [5.3, 4.2, 4.6], [8.0, 3.0, 3.8]].forEach(([y, r, h], i) => {
+    const cones = [[2.2, 5.2, 5.4], [5.3, 4.2, 4.6], [8.0, 3.0, 3.8]];
+    cones.forEach(([y, r, h], i) => {
       const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 10), flat(S.canopy[i % 2])); m.position.y = y + h / 2; m.castShadow = true; g.add(m);
     });
+    g.userData.col = { cones, spheres: [], trunkH: 2.2 };   // 🚶 둘러보기 부딪힘
     const sh = new THREE.Shape();
     for (let k = 0; k < 10; k++) { const a = Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? .38 : .9; k ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
     const star = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: .25, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: 0xffd34d, emissive: 0xffb000, emissiveIntensity: 1.8 }));
@@ -71,6 +77,7 @@ function buildTree(s) {
   } else {
     const blobs = [[0, 8.2, 0, 4.4], [-3.2, 6.6, .6, 3], [3.2, 6.6, -.4, 3], [-1.4, 9.8, -1.2, 2.8], [1.6, 9.6, 1.2, 2.8], [0, 6.2, 2.6, 2.8], [0, 6.4, -2.8, 2.8]];
     blobs.forEach(([x, y, z, r], i) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), flat(S.canopy[i % S.canopy.length])); m.position.set(x, y, z); m.castShadow = true; g.add(m); });
+    g.userData.col = { cones: [], spheres: blobs, trunkH: 5.2 };   // 🚶 둘러보기 부딪힘(수관 덩어리 = 공)
     [[-1, 4.8, 0, .9], [1, 4.8, 0, -.9]].forEach(([x, y, z, rz]) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(.18, .32, 2.6, 6), flat(0x6d4c41)); b.position.set(x, y, z); b.rotation.z = rz; g.add(b); });
     // 피보나치 구 방향으로 가장 바깥 덩어리 겉면을 찾아 조금 앞에 후보점
     const N = 160, gold = Math.PI * (3 - Math.sqrt(5)), O = new THREE.Vector3(0, 8, 0);
@@ -203,6 +210,140 @@ export function createTree3D(host, opt = {}) {
     });
   }
 
+
+  /* ───────── 🚶 둘러보기(1인칭) ───────── */
+  const EYE = 1.6, SPEED = 7, FLY = 6, LIMIT = 44, TOP = 30;
+  let mode = 'orbit', fovK = 1, vert = 0, prompt = null, orbitSave = null;
+  const wp = new THREE.Vector3(0, EYE, 17), keys = {}, joy = { x: 0, y: 0, id: null };
+  let wyaw = 0, wpitch = 0;
+  const wpts = new Map(); let wdrag = null, wpinch = null;
+  function zoomBy(f) { fovK = Math.max(1, Math.min(3, fovK * f)); }
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    if (mode !== 'walk') return;
+    wpts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (wpts.size === 2) { const [a, b] = [...wpts.values()]; wpinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; wdrag = null; return; }
+    wdrag = { x: e.clientX, y: e.clientY, yaw: wyaw, pitch: wpitch, id: e.pointerId };
+    try { renderer.domElement.setPointerCapture(e.pointerId); } catch (er) { /* 무시 */ }
+  });
+  renderer.domElement.addEventListener('pointermove', (e) => {
+    if (mode !== 'walk' || !wpts.has(e.pointerId)) return;
+    wpts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (wpinch && wpts.size >= 2) { const [a, b] = [...wpts.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1; zoomBy(d / wpinch.d); wpinch.d = d; return; }
+    if (!wdrag || wdrag.id !== e.pointerId) return;
+    const k = .005 / fovK;   // 망원일수록 천천히 돌아야 덜 어지럽다
+    wyaw = wdrag.yaw - (e.clientX - wdrag.x) * k;
+    wpitch = Math.max(-1.35, Math.min(1.2, wdrag.pitch - (e.clientY - wdrag.y) * k * .85));
+  });
+  const wup = (e) => { wpts.delete(e.pointerId); if (wpts.size < 2) wpinch = null; if (wdrag && wdrag.id === e.pointerId) wdrag = null; };
+  renderer.domElement.addEventListener('pointerup', wup); renderer.domElement.addEventListener('pointercancel', wup);
+  renderer.domElement.addEventListener('wheel', (e) => { if (mode !== 'walk') return; e.preventDefault(); zoomBy(Math.exp(-e.deltaY * .0015)); }, { passive: false });
+  // ⌨️ 키보드: e.code 로 읽음(한글 입력 상태여도 됨). 글 쓰는 칸에서는 무시
+  const KEYMAP = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', KeyQ: 'tl', ArrowRight: 'tr', KeyE: 'tr',
+    Space: 'up', ShiftLeft: 'down', ShiftRight: 'down', ControlLeft: 'run', ControlRight: 'run', KeyR: 'run' };
+  const typing = (e) => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); };
+  const kd = (e) => { if (mode !== 'walk' || typing(e) || !KEYMAP[e.code] || document.querySelector('.modal-bg')) return; keys[KEYMAP[e.code]] = true; e.preventDefault(); };
+  const ku = (e) => { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false; };
+  const kclear = () => { Object.keys(keys).forEach((k) => { keys[k] = false; }); };
+  window.addEventListener('keydown', kd); window.addEventListener('keyup', ku); window.addEventListener('blur', kclear);
+  // 화면 위 단추(HUD): 조이스틱 · ▲▼ 날기 · 들어가기 · 안내
+  const hud = document.createElement('div'); hud.className = 'w3hud hidden';
+  hud.innerHTML = '<div class="w3joy"><div class="w3knob"></div></div><div class="w3fly"><button data-v="1" aria-label="위로 날기">▲</button><button data-v="-1" aria-label="아래로">▼</button></div>' +
+    '<div class="w3zoom"><button data-z="in" aria-label="확대">＋</button><button data-z="out" aria-label="축소">－</button></div>' +
+    '<button class="w3prompt hidden"></button><p class="w3hint"></p>';
+  host.appendChild(hud);
+  const hq = (q) => hud.querySelector(q);
+  hud.querySelectorAll('[data-v]').forEach((b) => {
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); vert = Number(b.dataset.v); try { b.setPointerCapture(e.pointerId); } catch (er) { /* 무시 */ } });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => b.addEventListener(ev, () => { vert = 0; }));
+  });
+  hud.querySelectorAll('[data-z]').forEach((b) => {
+    let t = 0; const go = () => { zoomBy(b.dataset.z === 'in' ? 1.06 : 1 / 1.06); t = setTimeout(go, 50); };
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); zoomBy(b.dataset.z === 'in' ? 1.12 : 1 / 1.12); t = setTimeout(go, 350); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => clearTimeout(t)));
+  });
+  {
+    const jEl = hq('.w3joy'), knob = hq('.w3knob');
+    const mv = (e) => {
+      const r = jEl.getBoundingClientRect(), R0 = r.width / 2; let x = (e.clientX - r.left - R0) / R0, y = (e.clientY - r.top - R0) / R0;
+      const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+      joy.x = x; joy.y = y; knob.style.transform = 'translate(' + (x * R0 * .55) + 'px,' + (y * R0 * .55) + 'px)';
+    };
+    jEl.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); joy.id = e.pointerId; try { jEl.setPointerCapture(e.pointerId); } catch (er) { /* 무시 */ } mv(e); });
+    jEl.addEventListener('pointermove', (e) => { if (joy.id === e.pointerId) mv(e); });
+    const end = () => { joy.id = null; joy.x = joy.y = 0; knob.style.transform = ''; };
+    jEl.addEventListener('pointerup', end); jEl.addEventListener('pointercancel', end);
+  }
+  hq('.w3prompt').addEventListener('click', (e) => { e.stopPropagation(); if (prompt && prompt.act) prompt.act(); });
+  let hintT = 0;
+  function hint(t) { const h = hq('.w3hint'); h.textContent = t; h.classList.add('show'); clearTimeout(hintT); hintT = setTimeout(() => h.classList.remove('show'), 7000); }
+  function setPrompt(p) { prompt = p; const b = hq('.w3prompt'); if (!p) { b.classList.add('hidden'); return; } b.textContent = p.text; b.classList.remove('hidden'); }
+  const houseName = (no) => (village.mask ? Number(no) + '번' : (village.roster[no] || {}).n || '');
+  /** 집 문 앞(나무 쪽으로 d 만큼 나온 곳) — 문은 나무를 보고 있다 */
+  function doorAt(no, d) { const h = houses.get(no); if (!h) return null; const p = h.g.position, L = Math.hypot(p.x, p.z) || 1; return new THREE.Vector3(p.x - p.x / L * d, EYE, p.z - p.z / L * d); }
+
+  /** 걷기·날기 + 부딪힘 (나무·집·이젤). 집 안은 벽 안쪽만 */
+  function move(dt) {
+    let f = -joy.y, sd = joy.x, v = vert;
+    if (keys.f) f += 1; if (keys.b) f -= 1; if (keys.l) sd -= 1; if (keys.r) sd += 1;
+    if (keys.up) v += 1; if (keys.down) v -= 1;
+    if (keys.tl) wyaw += dt * 1.9; if (keys.tr) wyaw -= dt * 1.9;
+    const l = Math.hypot(f, sd); if (l > 1) { f /= l; sd /= l; }
+    const fx = -Math.sin(wyaw), fz = -Math.cos(wyaw), sp = (room ? 3.2 : SPEED) * (keys.run ? 1.8 : 1);
+    let nx = wp.x + (fx * f - fz * sd) * sp * dt, nz = wp.z + (fz * f + fx * sd) * sp * dt;
+    if (room) { wp.set(Math.max(-7.3, Math.min(7.3, nx)), EYE, Math.max(-5.3, Math.min(5.3, nz))); return; }
+    const ny = Math.max(EYE, Math.min(TOP, wp.y + Math.max(-1, Math.min(1, v)) * FLY * dt));
+    const p = new THREE.Vector3(nx, ny, nz), col = world && world.tree.userData.col;
+    const pushH = (cx, cz, rr) => { const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz); if (d < rr) { const k = d < .01 ? 1 : rr / d; p.x = cx + (d < .01 ? rr : dx * k); p.z = cz + (d < .01 ? 0 : dz * k); } };
+    if (col) {
+      if (p.y < col.trunkH + .3) pushH(0, 0, 1.3);   // 줄기
+      // 겨울 트리 원뿔: 맨 아래 원뿔은 땅까지 막는다(가지 밑으로 기어 들어가지 않게)
+      col.cones.forEach(([y0, r, h], i) => { if (p.y < y0 + h && (i === 0 || p.y > y0 - .3)) pushH(0, 0, Math.max(.4, r * (1 - Math.max(0, p.y - y0) / h)) + .6); });
+      col.spheres.forEach(([x, y, z, r]) => {   // 수관 덩어리(공): 옆으로 밀어낸다 → 날아오를 때 수관을 따라 미끄러져 위로 넘어갈 수 있음
+        const rr = r + .6, dy = p.y - y;
+        if (Math.abs(dy) < rr) pushH(x, z, Math.sqrt(rr * rr - dy * dy));
+      });
+    }
+    if (p.y < 4.6) for (const h of houses.values()) pushH(h.g.position.x, h.g.position.z, 2.9);
+    if (p.y < 3.8) for (const e of easels.values()) pushH(e.g.position.x, e.g.position.z, .9);
+    const L = Math.hypot(p.x, p.z); if (L > LIMIT) { p.x *= LIMIT / L; p.z *= LIMIT / L; }
+    wp.copy(p);
+  }
+  /** 집 문 앞 가까이(땅 위)면 [들어가기] */
+  function nearby() {
+    if (room || wp.y > 3.5) { if (prompt) setPrompt(null); return; }
+    let best = null, bd = 3.4;
+    for (const no of houses.keys()) { const d0 = doorAt(no, 1.9), d = Math.hypot(wp.x - d0.x, wp.z - d0.z); if (d < bd) { bd = d; best = no; } }
+    if (best) { if (!prompt || prompt.key !== best) setPrompt({ key: best, text: '🏠 ' + houseName(best) + '의 미술관 들어가기', act: () => { setPrompt(null); if (opt.onHouse) opt.onHouse(best); else enterHouse(best); } }); }
+    else if (prompt) setPrompt(null);
+  }
+  /** 'walk' ↔ 'orbit'. 걷기를 끄면 시작 전에 보던 자리로 돌아간다(집 안이면 집 안 보기로) */
+  function setMode(m) {
+    if (m === mode) return;
+    if (m === 'walk') {
+      orbitSave = { pos: camera.position.clone(), tgt: controls.target.clone(), auto: controls.autoRotate };
+      controls.enabled = false; turn = null;
+      if (room) { wp.set(0, EYE, 4.6); wyaw = 0; wpitch = -.02; }
+      else { const a = Math.atan2(camera.position.x, camera.position.z); wp.set(Math.sin(a) * 17, EYE, Math.cos(a) * 17); wyaw = a; wpitch = .3; }   // 지금 보던 쪽 땅 위에서 나무를 올려다보며
+      fovK = 1; mode = 'walk'; hud.classList.remove('hidden'); host.classList.add('walking');
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // Space 가 단추를 다시 누르지 않게
+      hint(matchMedia('(pointer:coarse)').matches
+        ? '왼쪽 아래 동그라미로 걷고, 화면을 끌어 둘러봐요. ▲▼로 하늘을 날아요! 집 문 앞에 가면 들어갈 수 있어요.'
+        : 'W·A·S·D 걷기 · 끌어서 둘러보기 · Space 위로 / Shift 아래로 날기 · Ctrl 빠르게 · 휠 확대. 집 문 앞에 가면 들어갈 수 있어요.');
+    } else {
+      mode = 'orbit'; kclear(); vert = 0; setPrompt(null); hud.classList.add('hidden'); host.classList.remove('walking');
+      controls.enabled = true;
+      if (room) { controls.target.set(0, 2.3, -1); camera.position.set(0, 2.5, 5.2); }
+      else if (orbitSave) { camera.position.copy(orbitSave.pos); controls.target.copy(orbitSave.tgt); controls.autoRotate = orbitSave.auto; }
+      resize();
+    }
+  }
+  function fitWalkFov() {
+    const a = camera.aspect || 16 / 9, base = 62 / fovK;
+    const goal = a < .75 ? Math.min(95, 2 * Math.atan(Math.tan(base * Math.PI / 360) * .75 / a) * 180 / Math.PI) : base;
+    const f = camera.fov + (goal - camera.fov) * .15;
+    if (Math.abs(f - camera.fov) > .01) { camera.fov = f; camera.updateProjectionMatrix(); }
+  }
+
   /* 누르면(끌지 않고 톡) 그 오너먼트 */
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let downAt = null;
   const el = renderer.domElement;
@@ -275,9 +416,11 @@ export function createTree3D(host, opt = {}) {
     if (!keepCam) { controls.target.set(0, 2.3, -1); camera.position.set(0, 2.5, 5.2); }
     controls.minDistance = 1.2; controls.maxDistance = 6.5; controls.maxPolarAngle = Math.PI * .62; controls.autoRotate = false;
     turn = null;
+    if (mode === 'walk' && !keepCam) { wp.set(0, EYE, 4.6); wyaw = 0; wpitch = -.02; fovK = 1; setPrompt(null); }   // 🚶 문 안쪽에서 뒤벽을 보며
   }
   function exitHouse() {
-    if (!room) return; const p = room.prev; room.r.dispose(); room = null;
+    if (!room) return; const p = room.prev, was = room.no; room.r.dispose(); room = null;
+    if (mode === 'walk') { const d = doorAt(was, 3.2); if (d) { wp.copy(d); wyaw = Math.atan2(d.x, d.z); wpitch = .12; } }   // 🚶 그 집 문 앞에서 나무 쪽을 보며
     rpass.scene = scene; bloom.strength = SCENE[season].bloom;
     controls.minDistance = p.min; controls.maxDistance = p.max; controls.maxPolarAngle = p.pol; controls.autoRotate = p.auto;
     camera.position.copy(p.pos); controls.target.copy(p.tgt);
@@ -291,10 +434,10 @@ export function createTree3D(host, opt = {}) {
     turn = { from, d, t0: performance.now(), dur: 1400 };
   }
   // 바로 뒤에서 보면 집이 화면 아래로 빠진다 → 광장 건너편 조금 옆에서 보면 나무 옆에 그 집이 보인다
-  function lookHouse(no) { if (room) return; const h = houses.get(no); if (h) { const a = h.a + Math.PI - .55; turnTo(Math.sin(a), Math.cos(a)); } }
-  function focusArt(no, id) { if (room) return; const e = easels.get(id); if (e) turnTo(Math.sin(e.a), Math.cos(e.a)); }
+  function lookHouse(no) { if (room || mode === 'walk') return; const h = houses.get(no); if (h) { const a = h.a + Math.PI - .55; turnTo(Math.sin(a), Math.cos(a)); } }
+  function focusArt(no, id) { if (room || mode === 'walk') return; const e = easels.get(id); if (e) turnTo(Math.sin(e.a), Math.cos(e.a)); }
   function focus(id) {
-    const o = orns.get(id); if (!o || room) return;
+    const o = orns.get(id); if (!o || room || mode === 'walk') return;
     const from = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
     let to = Math.atan2(o.home.x, o.home.z), d = to - from; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
     turn = { from, d, t0: performance.now(), dur: 1400 };
@@ -304,7 +447,7 @@ export function createTree3D(host, opt = {}) {
   let last = performance.now(), raf = 0, alive = true;
   function loop(now) {
     if (!alive) return;
-    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    const raw = (now - last) / 1000, dt = Math.min(.05, raw); last = now;
     falling && falling.tick(now, dt);
     let i = 0;
     for (const o of orns.values()) {
@@ -325,7 +468,11 @@ export function createTree3D(host, opt = {}) {
     if (!room) for (const e of easels.values()) e.g.rotation.y = Math.atan2(camera.position.x - e.g.position.x, camera.position.z - e.g.position.z);
     // 카메라 바로 옆 집의 간판은 화면을 크게 가린다 → 가까우면 숨김
     if (!room) for (const h of houses.values()) h.g.userData.sign.visible = camera.position.distanceTo(h.g.position) > 14;
-    controls.update(); composer.render();
+    if (mode === 'walk') {
+      move(Math.min(.1, raw)); nearby();   // 느린 기기에서도 걷는 속도가 같게(그림 한 장 사이 시간을 .1초까지 셈)
+      camera.position.copy(wp); camera.rotation.set(wpitch, wyaw, 0, 'YXZ'); fitWalkFov();
+    } else controls.update();
+    composer.render();
     raf = requestAnimationFrame(loop);
   }
   raf = requestAnimationFrame(loop);
@@ -340,12 +487,13 @@ export function createTree3D(host, opt = {}) {
     screenOfArt(id) { const e = easels.get(id); if (!e) return null; return proj(e.g.position.clone().setY(2)); },
     screenOfHouse(no) { const h = houses.get(no); if (!h) return null; return proj(h.g.position.clone().setY(1.4)); },
     screenOfFrame(i) { if (!room || !room.frames[i]) return null; return proj(room.frames[i].getWorldPosition(new THREE.Vector3())); },
-    setAuto(b) { controls.autoRotate = !!b; },
-    isAuto() { return controls.autoRotate; },
+    setMode, getMode: () => mode, walkPos(p) { if (p) { wp.set(p.x, p.y || EYE, p.z); if (p.yaw != null) wyaw = p.yaw; } return { x: wp.x, y: wp.y, z: wp.z, yaw: wyaw }; },   // 시험용: 지금 자리(넣으면 옮김)
+    setAuto(b) { if (mode === 'walk' && orbitSave) orbitSave.auto = !!b; else controls.autoRotate = !!b; },
+    isAuto() { return mode === 'walk' && orbitSave ? orbitSave.auto : controls.autoRotate; },
     count() { return orns.size; },
     /** 시험·캡처용: 오너먼트 화면 위치 */
     // (proj: 세계 좌표 → 화면 좌표)
     screenOf(id) { const o = orns.get(id); if (!o) return null; const p = o.sp.position.clone().project(camera), r = el.getBoundingClientRect(); return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height }; },
-    dispose() { alive = false; if (room) room.r.dispose(); disposeObj(vroot); cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); if (world) disposeObj(world.root); renderer.dispose(); el.remove(); }
+    dispose() { alive = false; window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('blur', kclear); hud.remove(); if (room) room.r.dispose(); disposeObj(vroot); cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); if (world) disposeObj(world.root); renderer.dispose(); el.remove(); }
   };
 }

@@ -6,6 +6,7 @@
  *  · 위 계절 탭으로 지난 계절 나무도 볼 수 있다(사진이 있는 계절만)
  *  · 오너먼트를 누르면 갤러리 액자로 크게
  *  · 🏠 둘레 마을(고정): 집을 누르면 집 안 미술관 · 🖼️ 광장 이젤에 새 작품이 오면 배너 + 카메라가 그쪽으로
+ *  · 🚶 둘러보기(오른쪽 아래): 1인칭으로 마을을 걷고 날며 감상(xmas-tree 와 같은 조작) — 다시 누르면 자동 보기로
  */
 'use strict';
 
@@ -48,6 +49,7 @@ function boot() {
   $('qrcode').textContent = '코드 ' + V.c;
   if (window.QRCode && !VIEW_ONLY) new QRCode($('qrimg'), { text: url, width: 132, height: 132, correctLevel: QRCode.CorrectLevel.M });
   $('qr').onclick = function () { this.classList.toggle('small'); };
+  $('walk').onclick = function () { if (!V.t3 || !V.t3.setMode) return; var on = V.t3.getMode() !== 'walk'; V.t3.setMode(on ? 'walk' : 'orbit'); this.classList.toggle('on', on); this.textContent = on ? '↩' : '🚶'; this.title = on ? '자동 보기로' : '둘러보기(1인칭)'; };
   $('spin').onclick = function () { if (!V.t3) return; V.t3.setAuto(!V.t3.isAuto()); this.textContent = V.t3.isAuto() ? '⏸' : '▶'; };
   $('full').onclick = function () { var d = document.documentElement; if (!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen().catch(function () {}); else if (document.exitFullscreen) document.exitFullscreen(); };
   if (!document.documentElement.requestFullscreen) $('full').classList.add('hidden');
@@ -74,6 +76,7 @@ function draw(animate) {
       });
       V.t3.setItems(V.items[V.view] || {}, { animate: false });
       village();
+      if (V.t3.setMode) $('walk').classList.remove('hidden');
     }, function (e) { console.warn('3D 못 불러옴 → 2D', e); V.loading = null; tree2D($('stage'), V.view, items, { onPick: pick }); });
   } else tree2D($('stage'), V.view, items, { onPick: pick });
 }

@@ -169,14 +169,16 @@ function enterHome() {
   applySeasonTheme(S.view);
   app().innerHTML =
     '<header class="shead"><span class="sbadge" id="sb"></span><b class="cn" id="cn"></b><span class="me" id="meName"></span>' +
-    '<button class="btn ghost sm" id="mode"></button><button class="btn ghost sm" id="out">나가기</button></header>' +
+    '<button class="btn ghost sm hidden" id="walk">🚶 둘러보기</button><button class="btn ghost sm" id="mode"></button><button class="btn ghost sm" id="out">나가기</button></header>' +
     '<nav class="stabs" id="stabs"></nav>' +
     '<div class="stage" id="stage"><div class="stage-msg">나무를 심는 중…</div></div>' +
     '<p class="tip" id="tip"></p>' +
     '<section class="acts" id="acts"></section>' +
     '<section class="card mine" id="mine"></section>';
   $('out').onclick = function () { if (!confirm('이 기기에서 나갈까요? 다음에 비밀번호로 다시 들어와요.')) return; store('st_me_' + S.c, null); S.me = ''; showNames(); };
-  $('mode').onclick = function () { store('st_2d', want3D() ? true : null); if (S.t3) { S.t3.dispose(); S.t3 = null; } $('stage').innerHTML = ''; drawTree(false); renderHead(); };
+  // 🚶 둘러보기(1인칭): 3D 나무가 생긴 뒤에만 보임. 다시 누르면 돌려 보기로
+  $('walk').onclick = function () { if (!S.t3 || !S.t3.setMode) return; var on = S.t3.getMode() !== 'walk'; S.t3.setMode(on ? 'walk' : 'orbit'); this.textContent = on ? '↩ 돌려 보기' : '🚶 둘러보기'; var st = $('stage'); if (on && st && st.scrollIntoView) st.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+  $('mode').onclick = function () { $('walk').classList.add('hidden'); $('walk').textContent = '🚶 둘러보기'; store('st_2d', want3D() ? true : null); if (S.t3) { S.t3.dispose(); S.t3 = null; } $('stage').innerHTML = ''; drawTree(false); renderHead(); };
   S.seen = {};
   renderHead(); renderTabs(); drawTree(false); renderActs(); renderMine();
 }
@@ -227,6 +229,7 @@ function drawTree(animate) {
       catch (e) { console.warn('3D 실패 → 2D', e); store('st_2d', true); drawTree(false); renderHead(); return; }
       S.t3.setItems(seasonItems(S.view), { animate: false });
       renderVillage();
+      if (S.t3.setMode && $('walk')) $('walk').classList.remove('hidden');
     }, function (e) { S.t3load = null; console.warn('3D 못 불러옴 → 2D', e); store('st_2d', true); drawTree(false); renderHead(); });
   } else {
     tree2D(st, S.view, items, { onPick: pick, mine: S.me });

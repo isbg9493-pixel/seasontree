@@ -70,3 +70,25 @@ textarea{resize:vertical;line-height:1.6}
 .gfr b{font-weight:700;min-height:1.2em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gfr small{opacity:.85}
 .gfr em{position:absolute;right:4px;top:4px;font-style:normal;background:#fff;color:var(--ink);border-radius:99px;padding:2px 7px;font-size:11px;font-weight:800}
+
+/* ═══════════ 🚶 둘러보기(1인칭) 화면 위 단추 — tree3d.js 가 3D 판 위에 붙인다(학생·TV 공용) ═══════════ */
+.w3hud{position:absolute;inset:0;pointer-events:none;z-index:4;font-family:Pretendard,sans-serif}
+.w3hud button{pointer-events:auto;font-family:inherit;cursor:pointer}
+.w3joy{position:absolute;left:18px;bottom:18px;width:128px;height:128px;border-radius:50%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.55);pointer-events:auto;touch-action:none;box-shadow:0 4px 18px rgba(0,0,0,.18)}
+.w3knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.w3fly{position:absolute;right:16px;bottom:16px;display:flex;flex-direction:column;gap:10px}
+.w3fly button,.w3zoom button{width:58px;height:58px;border-radius:18px;background:rgba(0,0,0,.32);border:2px solid rgba(255,255,255,.55);color:#fff;font-size:22px;touch-action:none;user-select:none;-webkit-user-select:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.w3fly button:active,.w3zoom button:active{background:var(--acc,#f48fb1)}
+.w3zoom{position:absolute;right:16px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
+.w3zoom button{width:46px;height:46px;border-radius:50%;font-size:24px;line-height:1}
+.w3prompt{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:var(--acc-dark,#c2185b);color:#fff;border:0;font-size:18px;font-weight:800;padding:12px 22px;border-radius:99px;box-shadow:0 6px 20px rgba(0,0,0,.35);white-space:nowrap;animation:w3pop .25s ease-out}
+@keyframes w3pop{from{transform:translate(-50%,12px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
+.w3hint{position:absolute;left:50%;top:62px;transform:translateX(-50%);max-width:min(560px,86%);margin:0;background:rgba(0,0,0,.6);color:#fff;padding:9px 16px;border-radius:12px;font-size:15px;line-height:1.5;text-align:center;opacity:0;transition:opacity .4s}
+.w3hint.show{opacity:1}
+@media (max-width:760px),(max-height:520px){
+  .w3joy{left:10px;bottom:10px;width:104px;height:104px}.w3knob{width:44px;height:44px;margin:-22px 0 0 -22px}
+  .w3fly{right:10px;bottom:10px;gap:8px}.w3fly button{width:50px;height:50px;font-size:19px}
+  .w3zoom{right:8px}.w3zoom button{width:38px;height:38px;font-size:20px}
+  .w3prompt{bottom:122px;font-size:15px;padding:10px 16px}
+  .w3hint{top:52px;font-size:13px}
+}
