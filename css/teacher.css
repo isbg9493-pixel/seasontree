@@ -36,3 +36,10 @@
 .url{display:flex;flex-direction:column;gap:4px;padding:8px 0;border-bottom:1px solid var(--line)}
 .url code{font-size:12px;word-break:break-all;color:var(--sub)}
 @media (max-width:560px){.thead h1{font-size:22px}.ttabs button{flex:1;padding:10px 8px;font-size:14px}}
+.tup{margin:4px 0 10px}
+.tprev{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.tprev img{width:72px;height:72px}
+/* 올리기 창(학생 화면과 같은 모양) */
+.pickfile{display:block;position:relative;margin:10px 0}
+.pickfile input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.pickfile span{display:flex;justify-content:center;align-items:center;min-height:64px;border:3px dashed var(--acc);border-radius:16px;font-weight:800;font-size:19px;color:var(--acc-dark);background:var(--season-bg)}

@@ -113,6 +113,10 @@ function applySeasonTheme(s) {
   document.documentElement.dataset.season = s;
 }
 
+/** 🎓 선생님 사진: 번호 '00', 이름 '선생님'(명단에는 없음 → 학생은 이 번호로 걸 수 없음) */
+var TEACHER_NO = '00', TEACHER_NAME = '선생님';
+/** 작가 표시: '3번 김민지' · 이름 가림이면 '3번' · 선생님은 늘 '🎓 선생님' */
+function whoLabel(it, mask) { if (it.no === TEACHER_NO) return '🎓 선생님'; return mask ? Number(it.no) + '번' : Number(it.no) + '번 ' + it.n; }
 /** 🎓 명단 번호 정렬 */
 function stuNos(roster) { return Object.keys(roster || {}).sort(); }
 /** 작품 목록(객체) → 걸린 순서대로 id 배열. 숨긴 것은 opt.all 일 때만 */
@@ -292,7 +296,7 @@ function webglOK() {
  */
 function showFrame(c, s, id, it, opt) {
   opt = opt || {};
-  var who = opt.nameMask ? Number(it.no) + '번' : Number(it.no) + '번 ' + esc(it.n);
+  var who = esc(whoLabel(it, opt.nameMask));
   var m = modal('<div class="frame"><div class="mat"><img id="fbig" src="' + esc(it.th) + '" alt="' + esc(it.cap || '사진') + '"></div>' +
     '<div class="plate" style="background:' + SEASONS[s].plate + '"><b>' + esc(it.cap || (it.k === 'art' ? '나의 작품' : '우리 반 사진')) + '</b>' + who + ' · ' + timeAgo(it.at) + '</div></div>' +
     (opt.actions || ''), 'framesheet');

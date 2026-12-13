@@ -21,7 +21,7 @@
 | `index.html` + `js/student.js` + `css/student.css` | 학생(아이패드). 학급 코드 → 이름 → 비밀번호(처음엔 스스로 정함) → **지금 계절 나무** → [📷 사진] [🎨 작품] 올리기 · 내가 올린 것 · (3단계) 계절 편지 |
 | `js/tree3d.js` | 🧊 **3D 계절 나무**(three.js 0.160, CDN+importmap, 모듈) `createTree3D(div, {season, auto, onPick})` → `setSeason`·`setItems(items,{animate})`·`focus(id)`·`setAuto`·`count`·`screenOf(id)`(시험용)·`dispose`. 학생·TV 공용. 계절마다 나무(둥근 수관/원뿔 트리)·땅 장식·하늘·날리는 것(꽃잎/반딧불/낙엽/눈)·빛 번짐. 오너먼트 = `ornCanvas` 그림을 Sprite 로(늘 카메라를 봄, `toneMapped:false` 로 사진 색 그대로), 자리 = 수관 겉면 후보점 + `farthestOrder`. 학생·TV 화면이 `import('./tree3d.js?v=')` 로 필요할 때 불러온다 |
 | `tree.html` + `js/tree.js` + `css/tree.css` | 교실 TV(`?c=코드`). 3D 나무가 천천히 돌고, 새 사진이 오면 떨어지며 걸림 + 종소리 + 배너 + 카메라가 그쪽으로. 입장 QR(누르면 접힘), ⏸ 돌기 멈춤, ⛶ 전체 화면. 계절 탭(사진 있는 계절만). `&view=1` 학부모 감상(QR 없음), `&nm=0` 이름 가림, `&s=spring` 그 계절로 시작, `&2d=1` 2D. (🖼️ 슬라이드쇼는 2단계) |
-| `teacher.html` + `js/teacher.js` + `css/teacher.css` | 교사. 학급 만들기 → 명단 / 작품 관리(숨기기·이달의 작품) / 계절 설정 / 설정·주소 / 🛡️ 보안 규칙 카드 |
+| `teacher.html` + `js/teacher.js` + `css/teacher.css` | 교사. 학급 만들기 → 명단 / 🖼️ 사진 관리(계절 탭 · 숨기기·빼기 · **📷 선생님 사진 올리기**(여러 장 한꺼번에, 보고 있는 계절 나무에, 개수 제한 없음)) / ⚙️ 계절·설정 / 🛡️ 보안 규칙 카드 |
 | `setup.html` + `js/setup.js` + `css/setup.css` | 다른 선생님용: 📖 사용법 + 🔥 Firebase 연결(프로젝트 안 보일 때 해결법 포함) |
 | `design.html` · `design3d.html` | 🎨 디자인 시안(2D 계절 4종·갤러리 액자 / 🧊 3D 계절 장면, `?s=autumn`). 앱 화면이 아니라 기준 그림 — 디자인을 바꾸면 여기부터 |
 | `js/common.js` | 공통: fbReady·toast·esc·store·modal·SFX, **계절 표 `SEASONS`·`seasonOf(meta)`·`autoSeason()`·`applySeasonTheme(s)`**(--acc 색), `itemOrder`, **사진 줄이기 `shrinkPhoto`**, 계절 모양 오너먼트 `ornCanvas(s, img)`·`ornDataURL`, 가장 먼 자리 `farthestOrder`, **2D 나무 `tree2D(el, s, items, opt)`**, `webglOK`, 갤러리 액자 `showFrame(c, s, id, it, opt)` |
@@ -61,6 +61,7 @@ classes/{코드}/cheer/{id}/{번호}                '❤️'|'👏'|'🌟'  응�
 classes/{코드}/letters/… · sent/… · mailbox/…  계절 편지(xmas-tree 구조 + 계절 키) — 3단계
 _rv/{버전}                                      규칙 버전 확인(규칙 카드)
 ```
+- 🎓 **선생님 사진**(2026-12-13): items 의 `no:'00', n:'선생님'`(`TEACHER_NO`). 명단에는 '00'이 없어서 학생은 이 번호를 claim 할 수 없다 → 교사 기기만 씀. 규칙 이름 검사에 이 예외 하나(`r20261213b`). 화면 표시는 `whoLabel(it, mask)` → '🎓 선생님'.
 - 계절 키: `spring`·`summer`·`autumn`·`winter`. 학년도는 학급(meta.y)에 붙는다 → 새 학년 = 새 학급 코드(지난 학급은 그대로 앨범으로 남음).
 - ⚠️ `classes/$c` 단계에 `.read` 를 두지 않는다(편지까지 열림). 경로마다 따로.
 - items 와 big 은 **한 번의 update** 로 함께 쓴다(규칙이 big 쓰기 때 `newData` 쪽 items 주인을 확인).
@@ -118,7 +119,7 @@ _rv/{버전}                                      규칙 버전 확인(규칙 �
 
 ### 검증 (푸시 전)
 1. `node --check js/*.js` + 규칙 JSON 파싱
-2. `npm i three@0.160.0 --prefix /tmp/three` (CDN 이 막힌 환경) → `cd tools && python3 e2e.py` → '모두 통과 ✅' (37개)
+2. `npm i three@0.160.0 --prefix /tmp/three` (CDN 이 막힌 환경) → `cd tools && python3 e2e.py` → '모두 통과 ✅' (42개)
    - 가짜 FB(`tools/fakefb.js`)는 **쓴 뒤 상태(NEW)로 규칙을 검사**한다(items+big 한 update 시험). 새 경로를 만들면 `canWrite` 도 함께.
    - 교사·학생 A·B 는 한 화면 iframe 셋 — **학생은 `&2d=1`**(소프트웨어 3D 를 iframe 안에서 돌리면 시험 브라우저가 멈춰 다음 화면이 안 열림).
      3D(TV·학생 아이패드 세로)는 ⑩에서 **따로 연 창**에 같은 데이터(`window.__DB` 를 init script 로)를 넣어 시험. 스크린샷 `tools/shots/`(커밋 안 함).

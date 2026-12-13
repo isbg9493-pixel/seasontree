@@ -67,7 +67,7 @@ function renderTabs() {
   box.innerHTML = list.map(function (s) { return '<button data-s="' + s + '"' + (s === V.view ? ' class="on"' : '') + '>' + SEASONS[s].ico + ' ' + SEASONS[s].name + '</button>'; }).join('');
   box.querySelectorAll('[data-s]').forEach(function (b) { b.onclick = function () { V.view = b.dataset.s; draw(false); }; });
 }
-function who(it) { return MASK ? Number(it.no) + '번' : Number(it.no) + '번 ' + it.n; }
+function who(it) { return whoLabel(it, MASK); }
 /** 새 사진: 배너 + 종소리 + 카메라가 그쪽으로 */
 function celebrate(id) {
   var it = (V.items[V.view] || {})[id]; if (!it) return;

@@ -136,6 +136,22 @@ try:
     check(n2d() == 1, '보이기 → 다시 걸림')
     pg.screenshot(path=os.path.join(SHOTS, 'teacher_items.png'), clip={'x': 0, 'y': 0, 'width': 1000, 'height': 860})
 
+    print('⑥-2 선생님 사진 여러 장 올리기')
+    T.locator('#tAddP').click(); time.sleep(.3)
+    T.locator('#tfile').set_input_files([PHOTO, ART]); time.sleep(4)
+    T.locator('#tcap').fill('우리 반 단체 사진'); T.locator('#thang').click(); time.sleep(1.2)
+    tits = {k: v for k, v in DB()['classes'][code]['items'][SEASON].items() if v['no'] == '00'}
+    check(len(tits) == 2 and all(v['n'] == '선생님' for v in tits.values()), '선생님 사진 2장 (번호 00 · 🎓 선생님)')
+    check(all(k in DB()['classes'][code]['big'][SEASON] for k in tits), '선생님 사진 큰 그림도 저장')
+    check(n2d() == 3 and B.locator('svg.t2d image').count() == 3, '학생·친구 나무에 선생님 사진도 걸림')
+    r4 = b.evaluate(f"""(async()=>{{try{{await FB.set('{P}/items/{SEASON}/fake',{{no:'00',n:'선생님',uid:'B',k:'photo',th:'data:image/png;base64,AA',at:1}});return 'OK'}}catch(e){{return 'NO'}}}})()""")
+    check(r4 == 'NO', '학생이 선생님 이름으로 걸기 → 거절')
+    tid = list(tits.keys())[0]
+    a.evaluate(f"pick('{tid}')"); time.sleep(.4)
+    check('🎓 선생님' in A.locator('.plate').inner_text() and A.locator('#edel').count() == 0, '학생 액자: 🎓 선생님 표시 · 빼기 단추 없음'); a.evaluate('closeModal()')
+    up = {f'items/{SEASON}/{k}': None for k in tits}; up.update({f'big/{SEASON}/{k}': None for k in tits})
+    fr('teacher.html').evaluate(f"FB.update('{P}', {json.dumps(up)})"); time.sleep(.6)
+
     print('⑦ 계절 바꾸기(고정) → 새 나무 · 지난 계절 탭')
     NEXT = {'spring': 'summer', 'summer': 'autumn', 'autumn': 'winter', 'winter': 'spring'}[SEASON]
     T.locator('.ttabs [data-t="set"]').click(); time.sleep(.6)

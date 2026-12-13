@@ -13,7 +13,7 @@ var main = function () { return $('main'); };
 
 /* 🛡️ 보안 규칙 도우미 (js/rules-card.js): 최신인지 확인 + 규칙 복사 + Firebase 규칙 화면 바로가기.
    규칙을 바꾸면 RULES_VER 와 database.rules.json 의 _rv 를 함께 올린다 */
-var RULES_VER = 'r20261213a';
+var RULES_VER = 'r20261213b';
 function rulesCard(el) { if (window.RulesCard && window.FB) RulesCard.mount({ ver: RULES_VER, projectId: FB.projectId, dbURL: FB.dbURL, card: el || null, get: function (p) { return FB.get(p); } }); }
 fbReady.then(function () { rulesCard(null); boot(); }, fbFail);
 
@@ -161,14 +161,18 @@ function renderItems(p) {
   var total = 0; SEASON_KEYS.forEach(function (k) { total += Object.keys(T.items[k] || {}).length; });
   p.innerHTML = '<section class="card"><div class="row between"><h2>사진·작품 ' + ids.length + '개 <small class="muted">(전체 ' + total + '개 · 약 ' + sizeMB() + 'MB)</small></h2>' +
     '<div class="seg">' + SEASON_KEYS.map(function (k) { var n = Object.keys(T.items[k] || {}).length; return '<button data-ps="' + k + '"' + (k === s ? ' class="on"' : '') + '>' + SEASONS[k].ico + ' ' + SEASONS[k].name + ' <small>' + n + '</small></button>'; }).join('') + '</div></div>' +
+    '<div class="row tup"><button class="btn main" id="tAddP">📷 선생님 사진 올리기</button><button class="btn" id="tAddA">🎨 선생님 작품 올리기</button>' +
+    '<span class="muted small">' + SEASONS[s].ico + ' ' + SEASONS[s].name + ' 나무에 \'🎓 선생님\'으로 걸려요. 개수 제한 없음 · 지난 계절에도 걸 수 있어요.</span></div>' +
     '<p class="muted small">숨기면 TV와 친구 화면에서 사라지고, 올린 학생은 \'선생님이 숨겼어요\'로 봐요. 빼기는 큰 그림까지 완전히 지워요.</p>' +
     '<div class="igrid">' + (ids.length ? ids.map(function (id) {
       var it = all[id];
-      return '<div class="ic' + (it.hid ? ' hid' : '') + '"><button class="ith" data-view="' + esc(id) + '"><img alt="" data-th="' + esc(id) + '"></button><b>' + Number(it.no) + '. ' + esc(it.n) + '</b>' +
+      return '<div class="ic' + (it.hid ? ' hid' : '') + '"><button class="ith" data-view="' + esc(id) + '"><img alt="" data-th="' + esc(id) + '"></button><b>' + esc(whoLabel(it)) + '</b>' +
         '<small>' + (it.k === 'art' ? '🎨 작품' : '📷 사진') + ' · ' + timeAgo(it.at) + '</small>' + (it.cap ? '<span class="cap">' + esc(it.cap) + '</span>' : '') +
         '<div class="row"><button class="btn sm" data-hid="' + esc(id) + '">' + (it.hid ? '보이기' : '숨기기') + '</button><button class="btn sm danger" data-del="' + esc(id) + '">빼기</button></div></div>';
     }).join('') : '<p class="muted">이 계절에는 아직 걸린 것이 없어요.</p>') + '</div></section>';
   p.querySelectorAll('[data-ps]').forEach(function (b) { b.onclick = function () { T.ps = b.dataset.ps; render(); }; });
+  $('tAddP').onclick = function () { teacherCompose(s, 'photo'); };
+  $('tAddA').onclick = function () { teacherCompose(s, 'art'); };
   p.querySelectorAll('img[data-th]').forEach(function (im) { var id = im.dataset.th; ornDataURL(s, all[id].th).then(function (u) { im.src = u; }); });
   p.querySelectorAll('[data-view]').forEach(function (b) { b.onclick = function () { showFrame(T.c, s, b.dataset.view, all[b.dataset.view]); }; });
   p.querySelectorAll('[data-hid]').forEach(function (b) { b.onclick = function () { var id = b.dataset.hid; FB.set('classes/' + T.c + '/items/' + s + '/' + id + '/hid', all[id].hid ? null : true); }; });
@@ -179,6 +183,45 @@ function renderItems(p) {
       FB.update('classes/' + T.c, up);
     };
   });
+}
+/** 🎓 선생님 사진·작품 올리기: 학생과 같은 줄이기(shrinkPhoto) → items + big 한 번에. 여러 장 한꺼번에 고를 수 있다 */
+function teacherCompose(s, k) {
+  var Z = SEASONS[s];
+  modal('<h3>' + (k === 'art' ? '🎨 선생님 작품 올리기' : '📷 선생님 사진 올리기') + ' <small class="muted">' + Z.ico + ' ' + Z.name + ' 나무</small></h3>' +
+    '<p class="hint">여러 장을 한꺼번에 고를 수 있어요(최대 20장). 한 줄 소개는 모든 사진에 같이 붙어요.</p>' +
+    '<label class="pickfile"><input type="file" id="tfile" accept="image/*" multiple><span>🖼️ 그림 고르기</span></label>' +
+    '<div class="tprev" id="tprev"></div>' +
+    '<input id="tcap" maxlength="40" placeholder="한 줄 소개 (예: 현장체험학습 단체 사진)" autocomplete="off">' +
+    '<div class="row end" style="margin-top:14px"><button class="btn ghost" data-close>취소</button><button class="btn main" id="thang" disabled>' + Z.ico + ' 나무에 걸기</button></div>');
+  var got = [];
+  $('tfile').onchange = function () {
+    var fs = Array.prototype.slice.call(this.files || [], 0, 20); if (!fs.length) return;
+    got = []; $('thang').disabled = true; $('tprev').innerHTML = '<p class="muted">그림을 줄이는 중… 0 / ' + fs.length + '</p>';
+    // 한 장씩 차례로 줄인다(아이패드 메모리를 아끼려고)
+    fs.reduce(function (pr, f, i) {
+      return pr.then(function () {
+        return shrinkPhoto(f).then(function (r) { got.push(r); }, function () {})
+          .then(function () { var m = $('tprev'); if (m && m.firstChild) m.firstChild.textContent = '그림을 줄이는 중… ' + (i + 1) + ' / ' + fs.length; });
+      });
+    }, Promise.resolve()).then(function () {
+      var box = $('tprev'); if (!box) return;
+      box.innerHTML = got.length ? '' : '<p class="err">열 수 있는 그림이 없어요.</p>';
+      got.forEach(function (r) { var im = document.createElement('img'); box.appendChild(im); ornDataURL(s, r.th).then(function (u) { im.src = u; }); });
+      $('thang').disabled = !got.length;
+    });
+  };
+  $('thang').onclick = function () {
+    if (!got.length) return;
+    $('thang').disabled = true; $('thang').textContent = '거는 중…';
+    var cap = $('tcap').value.trim().slice(0, 40), up = {}, now = Date.now();
+    got.forEach(function (r, i) {
+      var id = newId() + i, it = { no: TEACHER_NO, n: TEACHER_NAME, uid: FB.uid, k: k, th: r.th, at: now + i, w: r.w, h: r.h };
+      if (cap) it.cap = cap;
+      up['items/' + s + '/' + id] = it; up['big/' + s + '/' + id] = r.big;
+    });
+    FB.update('classes/' + T.c, up).then(function () { closeModal(); toast(Z.ico + ' ' + got.length + '장을 나무에 걸었어요!'); },
+      function (e) { $('thang').disabled = false; $('thang').textContent = Z.ico + ' 나무에 걸기'; toast('걸지 못했어요 (' + (e.code || e.message) + '). 🛡️ 보안 규칙이 최신인지 확인해 주세요.', 6000); });
+  };
 }
 /** 대략 쓰는 용량: 썸네일 길이 × (1 + 큰 그림은 약 6배) — 실제 큰 그림은 안 읽고 어림 */
 function sizeMB() {
