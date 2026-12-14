@@ -165,7 +165,7 @@ function renderItems(p) {
     segHTML(s) + '</div>' +
     '<div class="row tup"><button class="btn main" id="tAddP">📷 선생님 사진 올리기</button><button class="btn" id="tAddA">🎨 선생님 작품 올리기</button>' +
     '<span class="muted small">' + SEASONS[s].ico + ' ' + SEASONS[s].name + ' 나무에 \'🎓 선생님\'으로 걸려요. 개수 제한 없음 · 지난 계절에도 걸 수 있어요.</span></div>' +
-    '<p class="muted small">숨기면 TV와 친구 화면에서 사라지고, 올린 학생은 \'선생님이 숨겼어요\'로 봐요. 빼기는 큰 그림까지 완전히 지워요.</p>' +
+    '<p class="muted small">숨기면 TV와 친구 화면에서 사라지고, 올린 학생은 \'선생님이 숨겼어요\'로 봐요. 빼기는 큰 그림까지 완전히 지워요.</p>' + zipRow('이 계절') +
     '<div class="igrid">' + (ids.length ? ids.map(function (id) {
       var it = all[id];
       return '<div class="ic' + (it.hid ? ' hid' : '') + '"><button class="ith" data-view="' + esc(id) + '"><img alt="" data-th="' + esc(id) + '"></button><b>' + esc(whoLabel(it)) + '</b>' +
@@ -173,6 +173,7 @@ function renderItems(p) {
         '<div class="row"><button class="btn sm" data-hid="' + esc(id) + '">' + (it.hid ? '보이기' : '숨기기') + '</button><button class="btn sm danger" data-del="' + esc(id) + '">빼기</button></div></div>';
     }).join('') : '<p class="muted">이 계절에는 아직 걸린 것이 없어요.</p>') + '</div></section>';
   p.querySelectorAll('[data-ps]').forEach(function (b) { b.onclick = function () { T.ps = b.dataset.ps; render(); }; });
+  zipBind([s]);
   $('tAddP').onclick = function () { teacherCompose(s, 'photo'); };
   $('tAddA').onclick = function () { teacherCompose(s, 'art'); };
   p.querySelectorAll('img[data-th]').forEach(function (im) { var id = im.dataset.th; ornDataURL(s, all[id].th).then(function (u) { im.src = u; }); });
@@ -199,6 +200,7 @@ function renderHomeWorks(p) {
   var pl = list.filter(function (w) { return w.plaza && !w.hid; }).length;
   p.innerHTML = '<section class="card"><div class="row between"><h2>🏠 집 작품 ' + list.length + '점 <small class="muted">(🖼️ 광장 전시 ' + pl + '점)</small></h2>' + segHTML('home') + '</div>' +
     '<div class="row tup"><button class="btn main" id="tAddH">🖼️ 선생님 작품 광장에 걸기</button><span class="muted small">학생 작품은 각자 집 미술관에 걸리고, 학생이 고르면 광장 이젤에도 걸려요. 선생님도 광장에서 내리거나 숨길 수 있어요.</span></div>' +
+    zipRow('집 작품') +
     '<div class="igrid">' + (list.length ? list.map(function (w) {
       return '<div class="ic' + (w.hid ? ' hid' : '') + '"><button class="ith" data-hv="' + esc(w.no + '|' + w.id) + '"><img alt="" src="' + esc(w.th) + '" style="object-fit:cover;border:5px solid #fff;outline:5px solid #8d6e63"></button>' +
         '<b>' + esc(whoLabel(w)) + '</b><small>' + timeAgo(w.at) + (w.plaza ? ' · 🖼️ 광장' : ' · 🏠 집') + '</small>' + (w.cap ? '<span class="cap">' + esc(w.cap) + '</span>' : '') +
@@ -217,6 +219,89 @@ function renderHomeWorks(p) {
     };
   });
   $('tAddH').onclick = function () { teacherCompose('home', 'art'); };
+  zipBind(['home']);
+}
+
+/* ───────── 📥 사진·그림 한꺼번에 받기 (2026-12-14) ─────────
+ *  올린 큰 그림(big·hbig) 원본을 하나씩 읽어 ZIP 하나로. 숨긴 것은 뺀다. 우리 반 선생님용이라 이름을 그대로 넣는다.
+ *  WebP 로 저장된 그림은 한글·PPT 에 바로 넣기 어려워 JPG 로 바꿔 담는다. 큰 그림이 없으면(옛 자료) 썸네일로 대신.
+ *  파일 = (폴더)/번호_이름_순서_사진|작품.jpg — 순서 = 그 학생이 올린 차례 */
+function zipRow(what) {
+  return '<div class="row zrow"><button class="btn sm main" id="zipOne">📥 ' + what + ' 한꺼번에 받기</button><button class="btn sm" id="zipAll">📥 사계절·집 작품 모두 (폴더별)</button>' +
+    '<span class="muted small">원본 크기 그림을 ZIP 하나로 받아요(JPG). 파일 이름 = 번호_이름_순서. 숨긴 것은 빠져요. 사진이 많으면 1~2분 걸려요.</span></div>';
+}
+function zipBind(one) {
+  [['zipOne', one], ['zipAll', SEASON_KEYS.concat(['home'])]].forEach(function (z) {
+    var b = $(z[0]); if (!b) return;
+    b.onclick = function () {
+      var label = b.textContent; b.disabled = true;
+      buildPhotoZip(z[1], function (t) { b.textContent = t; }).then(function (r) {
+        b.disabled = false; b.textContent = label;
+        if (!r) { toast('받을 그림이 아직 없어요.'); return; }
+        var a = document.createElement('a'); a.href = URL.createObjectURL(r.blob);
+        a.download = ((T.meta && T.meta.name) || '우리 반') + ' ' + (z[1].length > 1 ? '사계절 전체' : z[1][0] === 'home' ? '집 작품' : SEASONS[z[1][0]].name) + ' 그림.zip';
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+        toast('그림 ' + r.n + '장을 내려받았어요.' + (r.miss ? ' (큰 그림이 없는 ' + r.miss + '장은 작은 그림으로)' : ''), 5000);
+      }, function (e) { console.warn(e); b.disabled = false; b.textContent = label; toast('만들지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.'); });
+    };
+  });
+}
+function loadJS(src) {
+  return new Promise(function (ok, no) {
+    if (document.querySelector('script[src="' + src + '"]')) { if (window.JSZip) return ok(); }
+    var sc = document.createElement('script'); sc.src = src; sc.onload = function () { ok(); }; sc.onerror = no; document.head.appendChild(sc);
+  });
+}
+/** data:image/… → JPG 로 바꾼 base64 (이미 JPG 면 그대로). 흰 바탕을 깔아 투명한 곳이 검게 안 나오게 */
+function toJpg64(url) {
+  var m = String(url || '').match(/^data:image\/(\w+);base64,(.*)$/); if (!m) return Promise.resolve(null);
+  if (m[1] === 'jpeg' || m[1] === 'jpg') return Promise.resolve(m[2]);
+  return new Promise(function (ok) {
+    var im = new Image();
+    im.onload = function () {
+      var c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+      var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0);
+      var out = c.toDataURL('image/jpeg', 0.92); c.width = c.height = 0; ok(out.split(',')[1]);
+    };
+    im.onerror = function () { ok(m[2]); };   // 못 그리면 원래 형식 그대로라도 담는다
+    im.src = url;
+  });
+}
+/** keys = ['spring',…,'home'] → {blob, n, miss} 또는 받을 것이 없으면 null */
+function buildPhotoZip(keys, onStep) {
+  var safe = function (t) { return String(t || '').replace(/[\\/:*?"<>|\s]+/g, '').slice(0, 20) || '이름없음'; };
+  var nameOf = function (it) { return it.no === TEACHER_NO ? '선생님' : (T.roster[it.no] || {}).n || it.n; };
+  var jobs = [];
+  keys.forEach(function (k) {
+    var folder = k === 'home' ? '집 작품' : SEASONS[k].name, cnt = {};
+    var list = k === 'home'
+      ? (function () { var l = []; Object.keys(T.home || {}).forEach(function (no) { homeWorks(T.home, no).forEach(function (w) { l.push(w); }); }); return l; })()
+      : itemOrder(T.items[k] || {}).map(function (id) { return Object.assign({ id: id }, T.items[k][id]); });
+    list.sort(function (a, b) { return (a.at || 0) - (b.at || 0); }).forEach(function (w) {
+      if (w.hid) return;
+      var c = cnt[w.no] = (cnt[w.no] || 0) + 1;
+      jobs.push({ path: k === 'home' ? 'hbig/' + w.no + '/' + w.id : 'big/' + k + '/' + w.id, th: w.th,
+        file: (keys.length > 1 ? folder + '/' : '') + w.no + '_' + safe(nameOf(w)) + '_' + c + '_' + (k === 'home' || w.k === 'art' ? '작품' : '사진') + '.jpg' });
+    });
+  });
+  if (!jobs.length) return Promise.resolve(null);
+  var zip, miss = 0;
+  return loadJS('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js').then(function () {
+    zip = new window.JSZip();
+    // 한 장씩 차례로(큰 그림을 한꺼번에 받으면 아이패드 메모리가 모자랄 수 있어서)
+    return jobs.reduce(function (pr, j, i) {
+      return pr.then(function () {
+        if (onStep) onStep('그림 모으는 중… ' + (i + 1) + ' / ' + jobs.length);
+        return FB.get('classes/' + T.c + '/' + j.path).catch(function () { return null; }).then(function (big) {
+          if (!big) miss++;
+          return toJpg64(big || j.th).then(function (b64) { if (b64) zip.file(j.file, b64, { base64: true }); });
+        });
+      });
+    }, Promise.resolve());
+  }).then(function () {
+    if (onStep) onStep('파일로 묶는 중…');
+    return zip.generateAsync({ type: 'blob' });
+  }).then(function (blob) { return { blob: blob, n: jobs.length, miss: miss }; });
 }
 
 /** 🎓 선생님 사진·작품 올리기: 학생과 같은 줄이기(shrinkPhoto) → items + big 한 번에. 여러 장 한꺼번에 고를 수 있다 */

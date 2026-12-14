@@ -25,6 +25,7 @@
 | `js/village3d.js` | 🏠 **마을 부품**(2026-12-13): 집 안 제목·액자 이름표는 `makePlate`(벽에 붙은 판자 — 스프라이트는 카메라 쪽으로 돌다 벽 뒤로 잘렸다) · `makeHouse`(고리 반지름 `VILLAGE_R` 22, 앞벽에 가장 최근 작품, 이름 간판) · `makeEasel`(광장 이젤, 반지름 `EASEL_R` 12.5, 18개 넘으면 바깥 고리) · `buildRoom`(집 안 미술관: 벽 세 면 × 4 = 12 액자, 썸네일 → 큰 그림 hbig, 제목 간판). tree3d.js 가 `?v=` 를 붙여 import → **고치면 tree3d.js 의 import 버전도 올린다** |
 | `tree.html` + `js/tree.js` + `css/tree.css` | 교실 TV(`?c=코드`). 3D 나무가 천천히 돌고, 새 사진이 오면 떨어지며 걸림 + 종소리 + 배너 + 카메라가 그쪽으로. 입장 QR(누르면 접힘), ⏸ 돌기 멈춤, ⛶ 전체 화면. 계절 탭(사진 있는 계절만). `&view=1` 학부모 감상(QR 없음), `&nm=0` 이름 가림, `&s=spring` 그 계절로 시작, `&2d=1` 2D. (🖼️ 슬라이드쇼는 2단계) |
 | `teacher.html` + `js/teacher.js` + `css/teacher.css` | 교사. 학급 만들기 → 명단 / 🖼️ 사진 관리(계절 탭 · 숨기기·빼기 · **📷 선생님 사진 올리기**(여러 장 한꺼번에, 보고 있는 계절 나무에, 개수 제한 없음)) / ⚙️ 계절·설정 / 🛡️ 보안 규칙 카드 |
+| (teacher.js) `buildPhotoZip` | 📥 **사진·그림 한꺼번에 받기**(2026-12-14, 🖼️ 사진 관리 위 단추 두 개): [이 계절(또는 집 작품) 한꺼번에 받기] = 폴더 없이 / [사계절·집 작품 모두] = 봄·여름·가을·겨울·집 작품 폴더. 큰 그림(big·hbig)을 한 장씩 읽어 **JPG 로 바꿔**(WebP 는 한글·PPT 에 넣기 어려워서) JSZip 하나로, 파일 = `번호_이름_순서_사진|작품.jpg`. 우리 반 선생님용이라 이름 그대로, 숨긴 것은 뺌, 큰 그림이 없으면 썸네일로 |
 | `setup.html` + `js/setup.js` + `css/setup.css` | 다른 선생님용: 📖 사용법 + 🔥 Firebase 연결(프로젝트 안 보일 때 해결법 포함) |
 | `design.html` · `design3d.html` | 🎨 디자인 시안(2D 계절 4종·갤러리 액자 / 🧊 3D 계절 장면, `?s=autumn`). 앱 화면이 아니라 기준 그림 — 디자인을 바꾸면 여기부터 |
 | `js/common.js` | 공통: fbReady·toast·esc·store·modal·SFX, **계절 표 `SEASONS`·`seasonOf(meta)`·`autoSeason()`·`applySeasonTheme(s)`**(--acc 색), `itemOrder`, **사진 줄이기 `shrinkPhoto`**, 계절 모양 오너먼트 `ornCanvas(s, img)`·`ornDataURL`, 가장 먼 자리 `farthestOrder`, **2D 나무 `tree2D(el, s, items, opt)`**, `webglOK`, 갤러리 액자 `showFrame(c, s, id, it, opt)` |
@@ -127,7 +128,7 @@ _rv/{버전}                                      규칙 버전 확인(규칙 �
 
 ### 검증 (푸시 전)
 1. `node --check js/*.js` + 규칙 JSON 파싱
-2. `npm i three@0.160.0 --prefix /tmp/three` (CDN 이 막힌 환경) → `cd tools && python3 e2e.py` → '모두 통과 ✅' (66개 — ⑩-2 둘러보기: 걷기·부딪힘·날기·문 앞 들어가기·집 안 벽·문 앞으로 나오기·학생 아이패드 — ⑨-2 집·광장, ⑩ TV 집 들어가기·액자·밖으로)
+2. `npm i three@0.160.0 --prefix /tmp/three` (CDN 이 막힌 환경) → `cd tools && python3 e2e.py` → '모두 통과 ✅' (70개 — ⑦-2 한꺼번에 받기: 단추·JPG·계절 폴더·이름 — ⑩-2 둘러보기: 걷기·부딪힘·날기·문 앞 들어가기·집 안 벽·문 앞으로 나오기·학생 아이패드 — ⑨-2 집·광장, ⑩ TV 집 들어가기·액자·밖으로)
    - 가짜 FB(`tools/fakefb.js`)는 **쓴 뒤 상태(NEW)로 규칙을 검사**한다(items+big 한 update 시험). 새 경로를 만들면 `canWrite` 도 함께.
    - 교사·학생 A·B 는 한 화면 iframe 셋 — **학생은 `&2d=1`**(소프트웨어 3D 를 iframe 안에서 돌리면 시험 브라우저가 멈춰 다음 화면이 안 열림).
      3D(TV·학생 아이패드 세로)는 ⑩에서 **따로 연 창**에 같은 데이터(`window.__DB` 를 init script 로)를 넣어 시험. 스크린샷 `tools/shots/`(커밋 안 함).

@@ -35,6 +35,7 @@ H = '''<html><body style="margin:0;display:grid;grid-template-columns:1fr 1fr;ga
 <iframe id=b src="about:blank" style="width:100%;height:860px;background:#fff"></iframe>
 <iframe id=v src="about:blank" style="width:100%;height:860px;background:#000"></iframe></body></html>'''
 
+SEASONS_KO = {'spring': '봄', 'summer': '여름', 'autumn': '가을', 'winter': '겨울'}
 ok = []; bad = []
 def check(cond, msg):
     (ok if cond else bad).append(msg); print(('  ✅ ' if cond else '  ❌ ') + msg)
@@ -54,6 +55,7 @@ try:
     ctx.route('**/fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
     if os.path.isdir(TH): ctx.route('**/npm/three@*/**', lambda r: r.fulfill(path=TH + re.search(r'three@[\d.]+/(.*)$', r.request.url).group(1), content_type='text/javascript'))
     else: ctx.route('**/npm/three@*/**', lambda r: r.abort())
+    if os.path.isfile('/tmp/xz/node_modules/jszip/dist/jszip.min.js'): ctx.route('**/jszip.min.js', lambda r: r.fulfill(path='/tmp/xz/node_modules/jszip/dist/jszip.min.js', content_type='text/javascript'))
     ctx.route('**/__h.html', lambda r: r.fulfill(body=H, content_type='text/html'))
     pg.goto(f'http://localhost:{PORT}/__h.html'); time.sleep(1.5)
     DB = lambda: pg.evaluate('window.__DB.data')
@@ -168,6 +170,19 @@ try:
     check(n2d() == 1 and A.locator('#addP').count() == 0, '지난 계절 탭: 보기만(올리기 단추 없음)')
     a.evaluate(f"pick('{iid}')"); time.sleep(.5)
     check(A.locator('#ecap').count() == 0, '지난 계절 내 사진: 고치기 단추 없음'); a.evaluate('closeModal()')
+
+    print('⑦-2 📥 사진·그림 한꺼번에 받기 (교사)')
+    T.locator('.ttabs [data-t="items"]').click(); time.sleep(.6)
+    check(T.locator('#zipOne').count() == 1 and T.locator('#zipAll').count() == 1, '사진 관리에 한꺼번에 받기 단추 두 개')
+    zr = fr('teacher.html').evaluate('''(async()=>{ const r = await buildPhotoZip(SEASON_KEYS.concat(['home'])); if (!r) return null;
+      const z = await JSZip.loadAsync(r.blob), names = Object.keys(z.files).filter(n=>!z.files[n].dir), f = await z.file(names[0]).async('uint8array');
+      const one = await buildPhotoZip([S0]); const z1 = await JSZip.loadAsync(one.blob);
+      return {n: r.n, miss: r.miss, names, jpg: f[0]===0xFF && f[1]===0xD8, one: Object.keys(z1.files)}; })()'''.replace('S0', repr(NEXT)))
+    print('    ', zr)
+    check(zr and zr['n'] >= 2 and zr['miss'] == 0 and zr['jpg'], '모두 받기: 큰 그림 원본을 JPG 로')
+    check(zr and any(n.startswith(SEASONS_KO[SEASON] + '/') for n in zr['names']) and any(n.startswith(SEASONS_KO[NEXT] + '/') for n in zr['names']), '계절별 폴더')
+    check(zr and len(zr['one']) == 1 and zr['one'][0].startswith('01_김민지_1_') and zr['one'][0].endswith('.jpg'), '한 계절만: 폴더 없이 번호_이름_순서')
+    T.locator('.ttabs [data-t="set"]').click(); time.sleep(.6)
 
     print('⑧ 개수 제한 · 감상 모드')
     T.locator('#lim').fill('1'); T.locator('#lim').dispatch_event('change'); time.sleep(.6)
