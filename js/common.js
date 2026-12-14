@@ -147,6 +147,44 @@ function readImage(file) {
   var url = URL.createObjectURL(file);
   return loadImage(url).then(function (im) { URL.revokeObjectURL(url); return im; }, function (e) { URL.revokeObjectURL(url); throw e; });
 }
+/* ───────── 🎬 유튜브 영상 링크 (2026-12-14) ─────────
+ *  영상은 저장하지 않고 영상 번호(yt, 11글자)만 items 에 둔다. 나무에 거는 썸네일(th)은 유튜브 썸네일 그림을
+ *  정사각으로 잘라 ▶ 표시를 그려 넣은 것 — 썸네일을 못 받으면(학교망이 막음·CORS) 빨간 '영상' 카드로 대신한다.
+ *  누르면 액자 창에 큰 썸네일 + ▶ → 누르면 그 자리에서 youtube-nocookie 퍼가기로 재생(앱 밖으로 안 나감). */
+function parseYT(u) {
+  u = String(u || '').trim(); if (!u) return '';
+  var m = u.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/))([A-Za-z0-9_-]{11})/);
+  if (m) return m[1];
+  return /^[A-Za-z0-9_-]{11}$/.test(u) ? u : '';
+}
+function ytImg(id) { return 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg'; }
+/** 영상 번호 → {th: data:…(▶ 그려 넣은 정사각 썸네일), ok: 진짜 썸네일을 받았는지} */
+function ytThumb(id) {
+  var ts = TH_SIZE;
+  var draw = function (im) {
+    var c = document.createElement('canvas'); c.width = c.height = ts; var x = c.getContext('2d');
+    if (im) {
+      // hqdefault 는 4:3 에 위아래 검은 띠가 있어 가운데 16:9 부분에서 정사각을 자른다
+      var W = im.naturalWidth, H = im.naturalHeight, vh = W * 9 / 16, sy = (H - vh) / 2, sq = vh, sx = (W - sq) / 2;
+      x.drawImage(im, sx, sy, sq, sq, 0, 0, ts, ts);
+    } else {
+      var g = x.createLinearGradient(0, 0, 0, ts); g.addColorStop(0, '#ff4e45'); g.addColorStop(1, '#c4161c'); x.fillStyle = g; x.fillRect(0, 0, ts, ts);
+      x.fillStyle = '#fff'; x.font = '700 ' + Math.round(ts * 0.13) + 'px Pretendard, sans-serif'; x.textAlign = 'center'; x.fillText('영상', ts / 2, ts * 0.86);
+    }
+    // ▶ 표시: 반투명 검은 동그라미 + 흰 세모 (오너먼트로 오려도 가운데라 남는다)
+    var r = ts * 0.2; x.fillStyle = 'rgba(0,0,0,.55)'; x.beginPath(); x.arc(ts / 2, ts / 2, r, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#fff'; x.beginPath(); x.moveTo(ts / 2 - r * 0.35, ts / 2 - r * 0.5); x.lineTo(ts / 2 + r * 0.55, ts / 2); x.lineTo(ts / 2 - r * 0.35, ts / 2 + r * 0.5); x.closePath(); x.fill();
+    return encode(c, 0.75);
+  };
+  return new Promise(function (res) {
+    var im = new Image(); im.crossOrigin = 'anonymous';
+    var done = false, fin = function (ok) { if (done) return; done = true; try { res({ th: draw(ok ? im : null), ok: ok }); } catch (e) { res({ th: draw(null), ok: false }); } };
+    im.onload = function () { fin(im.naturalWidth > 130); }; im.onerror = function () { fin(false); };
+    setTimeout(function () { fin(false); }, 6000);
+    im.src = ytImg(id);
+  });
+}
+
 function shrinkPhoto(file) {
   return readImage(file).then(function (im) {
     var W = im.naturalWidth || im.width, H = im.naturalHeight || im.height;
@@ -315,10 +353,20 @@ function webglOK() {
 function showFrame(c, s, id, it, opt) {
   opt = opt || {};
   var who = esc(whoLabel(it, opt.nameMask));
-  var m = modal('<div class="frame"><div class="mat"><img id="fbig" src="' + esc(it.th) + '" alt="' + esc(it.cap || '사진') + '"></div>' +
-    '<div class="plate" style="background:' + SEASONS[s].plate + '"><b>' + esc(it.cap || (it.k === 'art' ? '나의 작품' : '우리 반 사진')) + '</b>' + who + ' · ' + timeAgo(it.at) + '</div></div>' +
+  var yt = it.yt && /^[A-Za-z0-9_-]{11}$/.test(it.yt) ? it.yt : '';
+  var mat = yt
+    // 🎬 영상: 큰 썸네일 + ▶ → 누르면 그 자리에서 재생 (유튜브가 막은 영상은 '유튜브에서 보기'로)
+    ? '<div class="ytbox" id="ytbox"><button class="ytplay" id="ytplay" aria-label="영상 재생"><img src="' + esc(ytImg(yt)) + '" alt="" onerror="this.style.visibility=\'hidden\'"><span>▶</span></button></div>' +
+      '<a class="ytout" href="https://www.youtube.com/watch?v=' + yt + '" target="_blank" rel="noopener">유튜브에서 보기 ↗</a>'
+    : '<img id="fbig" src="' + esc(it.th) + '" alt="' + esc(it.cap || '사진') + '">';
+  var m = modal('<div class="frame"><div class="mat' + (yt ? ' yt' : '') + '">' + mat + '</div>' +
+    '<div class="plate" style="background:' + SEASONS[s].plate + '"><b>' + esc(it.cap || (yt ? '우리 반 영상' : it.k === 'art' ? '나의 작품' : '우리 반 사진')) + '</b>' + who + ' · ' + timeAgo(it.at) + '</div></div>' +
     (opt.actions || ''), 'framesheet');
-  FB.get(opt.bigPath || ('classes/' + c + '/big/' + s + '/' + id)).then(function (b) { var im = $('fbig'); if (b && im) im.src = b; }).catch(function () {});
+  if (yt) {
+    $('ytplay').onclick = function () {
+      $('ytbox').innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + yt + '?autoplay=1&rel=0&playsinline=1" title="영상" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
+    };
+  } else FB.get(opt.bigPath || ('classes/' + c + '/big/' + s + '/' + id)).then(function (b) { var im = $('fbig'); if (b && im) im.src = b; }).catch(function () {});
   if (opt.bind) opt.bind(m);
   return m;
 }

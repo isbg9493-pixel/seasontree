@@ -64,7 +64,7 @@
             ".validate": "$s.matches(/^(spring|summer|autumn|winter)$/)",
             "$id": {
               ".write": "auth != null && root.child('classes/' + $c + '/meta/open').val() === true && root.child('classes/' + $c + '/meta/locked').val() !== true && ((!data.exists() && newData.exists() && newData.child('uid').val() === auth.uid && root.child('classes/' + $c + '/claim/' + newData.child('no').val()).val() === auth.uid) || (data.exists() && !newData.exists() && data.child('uid').val() === auth.uid) || (data.exists() && newData.exists() && data.child('uid').val() === auth.uid && newData.child('uid').val() === auth.uid && newData.child('no').val() === data.child('no').val() && newData.child('k').val() === data.child('k').val() && newData.child('th').val() === data.child('th').val() && newData.child('hid').val() === data.child('hid').val() && root.child('classes/' + $c + '/claim/' + data.child('no').val()).val() === auth.uid))",
-              ".validate": "!newData.exists() || (newData.hasChildren(['no', 'n', 'uid', 'k', 'th', 'at']) && newData.child('no').isString() && (newData.child('n').val() === root.child('classes/' + $c + '/roster/' + newData.child('no').val() + '/n').val() || (newData.child('no').val() === '00' && newData.child('n').val() === '선생님')) && newData.child('k').isString() && newData.child('k').val().matches(/^(photo|art)$/) && newData.child('th').isString() && newData.child('th').val().beginsWith('data:image/') && newData.child('th').val().length < 40000 && newData.child('at').isNumber() && (!newData.child('cap').exists() || (newData.child('cap').isString() && newData.child('cap').val().length <= 40)) && (!newData.child('w').exists() || newData.child('w').isNumber()) && (!newData.child('h').exists() || newData.child('h').isNumber()))"
+              ".validate": "!newData.exists() || (newData.hasChildren(['no', 'n', 'uid', 'k', 'th', 'at']) && newData.child('no').isString() && (newData.child('n').val() === root.child('classes/' + $c + '/roster/' + newData.child('no').val() + '/n').val() || (newData.child('no').val() === '00' && newData.child('n').val() === '선생님')) && newData.child('k').isString() && newData.child('k').val().matches(/^(photo|art)$/) && newData.child('th').isString() && newData.child('th').val().beginsWith('data:image/') && newData.child('th').val().length < 40000 && newData.child('at').isNumber() && (!newData.child('cap').exists() || (newData.child('cap').isString() && newData.child('cap').val().length <= 40)) && (!newData.child('w').exists() || newData.child('w').isNumber()) && (!newData.child('h').exists() || newData.child('h').isNumber()) && (!newData.child('yt').exists() || (newData.child('yt').isString() && newData.child('yt').val().matches(/^[A-Za-z0-9_-]{11}$/))))"
             }
           }
         },
@@ -101,7 +101,7 @@
     },
     "_rv": {
       "$v": {
-        ".read": "$v === 'r20261213c'",
+        ".read": "$v === 'r20261214a'",
         ".write": false
       }
     }

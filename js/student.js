@@ -409,6 +409,7 @@ function compose(k) {
     (art ? '<p class="hint">키노트에서 그린 그림은 <b>공유(⬆️) → 내보내기 → 이미지 → PNG</b>로 사진 앱에 저장한 뒤 골라요.</p>'
       : '<p class="hint">친구 얼굴이 나온 사진은 그 친구에게 먼저 물어보고 올려요. 🤝</p>') +
     '<label class="pickfile"><input type="file" id="file" accept="image/*"><span>🖼️ 그림 고르기</span></label>' +
+    (art ? '' : '<div class="ytrow"><span>또는 🎬</span><input id="ytu" inputmode="url" autocomplete="off" placeholder="유튜브 영상 주소 붙여 넣기"></div>') +
     '<div class="prev hidden" id="prev"><canvas id="pc" width="284" height="284"></canvas><div class="pinfo" id="pinfo"></div></div>' +
     '<input id="cap" maxlength="40" placeholder="한 줄 소개 (예: 운동회 이어달리기!)" autocomplete="off">' +
     '<div class="row end" style="margin-top:14px"><button class="btn ghost" data-close>취소</button><button class="btn main" id="hang" disabled>' + Z.ico + ' 나무에 걸기</button></div>');
@@ -425,6 +426,28 @@ function compose(k) {
         $('hang').disabled = false;
       });
     }).catch(function () { got = null; $('pinfo').textContent = '이 그림은 열 수 없어요. 다른 그림을 골라 주세요.'; });
+    if ($('ytu')) $('ytu').value = '';
+  };
+  // 🎬 유튜브 주소 → 영상 번호만 저장, 나무에는 ▶ 썸네일(영상 파일은 올리지 않음)
+  var ytT = 0;
+  if ($('ytu')) $('ytu').oninput = function () {
+    clearTimeout(ytT); var v = this.value;
+    ytT = setTimeout(function () {
+      var id = parseYT(v); got = null; $('hang').disabled = true;
+      if (!v.trim()) { $('prev').classList.add('hidden'); return; }
+      $('prev').classList.remove('hidden');
+      if (!id) { $('pinfo').textContent = '유튜브 영상 주소가 아니에요. 영상 페이지의 [공유] → [복사]로 받은 주소를 붙여 넣어 주세요.'; return; }
+      $('pinfo').textContent = '영상 그림을 가져오는 중…';
+      ytThumb(id).then(function (r) {
+        if (parseYT($('ytu') ? $('ytu').value : '') !== id) return;   // 그사이 주소가 바뀜
+        got = { th: r.th, yt: id, w: 480, h: 360 };
+        return loadImage(r.th).then(function (im) {
+          var c = $('pc'); if (!c) return; var x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.drawImage(ornCanvas(s, im), 0, 0);
+          $('pinfo').innerHTML = '🎬 영상이 ' + Z.orn + ' 모양으로 걸려요.<br><small class="muted">누르면 크게 재생돼요' + (r.ok ? '' : ' (영상 그림을 못 받아 빨간 카드로 걸려요)') + '</small>';
+          $('hang').disabled = false;
+        });
+      });
+    }, 350);
   };
   $('hang').onclick = function () {
     if (!got) return;
@@ -432,8 +455,9 @@ function compose(k) {
     $('hang').disabled = true; $('hang').textContent = '거는 중…';
     var id = newId(), cap = $('cap').value.trim().slice(0, 40), it = { no: S.me, n: myName(), uid: FB.uid, k: k, th: got.th, at: Date.now(), w: got.w, h: got.h };
     if (cap) it.cap = cap;
-    // 썸네일(items)과 큰 그림(big)을 한 번에 — 규칙이 big 주인을 '새' items 로 확인한다
-    var up = {}; up['items/' + s + '/' + id] = it; up['big/' + s + '/' + id] = got.big;
+    if (got.yt) it.yt = got.yt;
+    // 썸네일(items)과 큰 그림(big)을 한 번에 — 규칙이 big 주인을 '새' items 로 확인한다 (영상은 큰 그림 없음)
+    var up = {}; up['items/' + s + '/' + id] = it; if (got.big) up['big/' + s + '/' + id] = got.big;
     FB.update('classes/' + S.c, up).then(function () {
       closeModal(); SFX.unlock(); SFX.chime(); toast(Z.ico + ' 나무에 걸었어요!');
       setTimeout(function () { if (S.t3) S.t3.focus(id); }, 300);

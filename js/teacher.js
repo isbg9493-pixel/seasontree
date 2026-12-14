@@ -13,7 +13,7 @@ var main = function () { return $('main'); };
 
 /* 🛡️ 보안 규칙 도우미 (js/rules-card.js): 최신인지 확인 + 규칙 복사 + Firebase 규칙 화면 바로가기.
    규칙을 바꾸면 RULES_VER 와 database.rules.json 의 _rv 를 함께 올린다 */
-var RULES_VER = 'r20261213c';
+var RULES_VER = 'r20261214a';
 function rulesCard(el) { if (window.RulesCard && window.FB) RulesCard.mount({ ver: RULES_VER, projectId: FB.projectId, dbURL: FB.dbURL, card: el || null, get: function (p) { return FB.get(p); } }); }
 fbReady.then(function () { rulesCard(null); boot(); }, fbFail);
 
@@ -310,6 +310,7 @@ function teacherCompose(s, k) {
   modal('<h3>' + (k === 'art' ? '🎨 선생님 작품 올리기' : '📷 선생님 사진 올리기') + ' <small class="muted">' + Z.ico + ' ' + Z.name + ' 나무</small></h3>' +
     '<p class="hint">여러 장을 한꺼번에 고를 수 있어요(최대 20장). 한 줄 소개는 모든 사진에 같이 붙어요.</p>' +
     '<label class="pickfile"><input type="file" id="tfile" accept="image/*" multiple><span>🖼️ 그림 고르기</span></label>' +
+    (toHome ? '' : '<label class="field"><span>🎬 유튜브 영상 주소 (한 줄에 하나, 그림과 같이 걸어도 돼요)</span><textarea id="tyt" rows="2" placeholder="https://youtu.be/…"></textarea></label>') +
     '<div class="tprev" id="tprev"></div>' +
     '<input id="tcap" maxlength="40" placeholder="한 줄 소개 (예: 현장체험학습 단체 사진)" autocomplete="off">' +
     '<div class="row end" style="margin-top:14px"><button class="btn ghost" data-close>취소</button><button class="btn main" id="thang" disabled>' + Z.ico + ' 나무에 걸기</button></div>');
@@ -327,18 +328,34 @@ function teacherCompose(s, k) {
       var box = $('tprev'); if (!box) return;
       box.innerHTML = got.length ? '' : '<p class="err">열 수 있는 그림이 없어요.</p>';
       got.forEach(function (r) { var im = document.createElement('img'); box.appendChild(im); if (toHome) im.src = r.th; else ornDataURL(s, r.th).then(function (u) { im.src = u; }); });
-      $('thang').disabled = !got.length;
+      $('thang').disabled = !(got.length + vids.length);
     });
   };
+  // 🎬 영상 주소 → ▶ 썸네일을 미리 만들어 got 에 더한다(그림을 고른 것과 섞여도 됨)
+  var vids = [], vT = 0;
+  if ($('tyt')) $('tyt').oninput = function () {
+    clearTimeout(vT); var v = this.value;
+    vT = setTimeout(function () {
+      var ids = v.split(/\s+/).map(parseYT).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).slice(0, 20);
+      Promise.all(ids.map(function (id) { return ytThumb(id).then(function (r) { return { th: r.th, yt: id, w: 480, h: 360 }; }); })).then(function (rs) {
+        vids = rs; var box = $('tprev'); if (!box) return;
+        box.querySelectorAll('.yt').forEach(function (e) { e.remove(); });
+        rs.forEach(function (r) { var im = document.createElement('img'); im.className = 'yt'; box.appendChild(im); ornDataURL(s, r.th).then(function (u) { im.src = u; }); });
+        $('thang').disabled = !(got.length + vids.length);
+      });
+    }, 400);
+  };
   $('thang').onclick = function () {
+    got = got.filter(function (r) { return !r.yt; }).concat(vids);
     if (!got.length) return;
     $('thang').disabled = true; $('thang').textContent = '거는 중…';
     var cap = $('tcap').value.trim().slice(0, 40), up = {}, now = Date.now();
     got.forEach(function (r, i) {
       var id = newId() + i, it = { no: TEACHER_NO, n: TEACHER_NAME, uid: FB.uid, k: k, th: r.th, at: now + i, w: r.w, h: r.h };
       if (cap) it.cap = cap;
+      if (r.yt) it.yt = r.yt;
       if (toHome) { delete it.k; it.plaza = true; up['home/' + TEACHER_NO + '/' + id] = it; up['hbig/' + TEACHER_NO + '/' + id] = r.big; return; }
-      up['items/' + s + '/' + id] = it; up['big/' + s + '/' + id] = r.big;
+      up['items/' + s + '/' + id] = it; if (r.big) up['big/' + s + '/' + id] = r.big;
     });
     FB.update('classes/' + T.c, up).then(function () { closeModal(); toast(Z.ico + ' ' + got.length + '장을 나무에 걸었어요!'); },
       function (e) { $('thang').disabled = false; $('thang').textContent = Z.ico + ' 나무에 걸기'; toast('걸지 못했어요 (' + (e.code || e.message) + '). 🛡️ 보안 규칙이 최신인지 확인해 주세요.', 6000); });

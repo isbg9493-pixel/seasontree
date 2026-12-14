@@ -92,3 +92,14 @@ textarea{resize:vertical;line-height:1.6}
   .w3prompt{bottom:122px;font-size:15px;padding:10px 16px}
   .w3hint{top:52px;font-size:13px}
 }
+
+/* 🎬 유튜브 영상 액자 (2026-12-14) */
+.frame .mat.yt{display:block}
+.ytbox{position:relative;width:min(100%,960px);aspect-ratio:16/9;background:#000;margin:0 auto}
+.ytbox iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.ytplay{position:absolute;inset:0;border:0;padding:0;background:#000;cursor:pointer}
+.ytplay img{width:100%;height:100%;object-fit:cover;display:block}
+.ytplay span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:84px;height:60px;border-radius:16px;background:#e62117;color:#fff;font-size:30px;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.ytout{display:block;text-align:right;font-size:13px;margin-top:6px;color:#666}
+.ytrow{display:flex;gap:8px;align-items:center;margin:10px 0 4px}
+.ytrow input{flex:1 1 0;min-width:0}

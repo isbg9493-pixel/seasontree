@@ -26,6 +26,7 @@
 | `tree.html` + `js/tree.js` + `css/tree.css` | 교실 TV(`?c=코드`). 3D 나무가 천천히 돌고, 새 사진이 오면 떨어지며 걸림 + 종소리 + 배너 + 카메라가 그쪽으로. 입장 QR(누르면 접힘), ⏸ 돌기 멈춤, ⛶ 전체 화면. 계절 탭(사진 있는 계절만). `&view=1` 학부모 감상(QR 없음), `&nm=0` 이름 가림, `&s=spring` 그 계절로 시작, `&2d=1` 2D. (🖼️ 슬라이드쇼는 2단계) |
 | `teacher.html` + `js/teacher.js` + `css/teacher.css` | 교사. 학급 만들기 → 명단 / 🖼️ 사진 관리(계절 탭 · 숨기기·빼기 · **📷 선생님 사진 올리기**(여러 장 한꺼번에, 보고 있는 계절 나무에, 개수 제한 없음)) / ⚙️ 계절·설정 / 🛡️ 보안 규칙 카드 |
 | (teacher.js) `buildPhotoZip` | 📥 **사진·그림 한꺼번에 받기**(2026-12-14, 🖼️ 사진 관리 위 단추 두 개): [이 계절(또는 집 작품) 한꺼번에 받기] = 폴더 없이 / [사계절·집 작품 모두] = 봄·여름·가을·겨울·집 작품 폴더. 큰 그림(big·hbig)을 한 장씩 읽어 **JPG 로 바꿔**(WebP 는 한글·PPT 에 넣기 어려워서) JSZip 하나로, 파일 = `번호_이름_순서_사진|작품.jpg`. 우리 반 선생님용이라 이름 그대로, 숨긴 것은 뺌, 큰 그림이 없으면 썸네일로 |
+| 🎬 유튜브 영상 (common.js `parseYT`·`ytThumb`·`showFrame`) | **영상 링크 걸기**(2026-12-14): 학생 📷 사진 올리기 창의 '또는 🎬 유튜브 영상 주소'(교사 사진 올리기는 여러 줄). 영상은 저장하지 않고 `items.yt`(영상 번호 11글자, 규칙이 모양 검사)만, 나무에 거는 th 는 유튜브 썸네일(i.ytimg.com, crossOrigin)을 정사각으로 잘라 **▶ 를 그려 넣은 그림** → 2D·3D·TV 오너먼트 코드는 그대로. 썸네일을 못 받으면 빨간 '영상' 카드. big 은 없음. 누르면 액자에 큰 썸네일 + ▶ → 누르면 그 자리에서 `youtube-nocookie.com/embed`(autoplay) 재생, 아래 '유튜브에서 보기 ↗'(퍼가기를 막은 영상용). 🏠 집 작품에는 아직 없음 |
 | `setup.html` + `js/setup.js` + `css/setup.css` | 다른 선생님용: 📖 사용법 + 🔥 Firebase 연결(프로젝트 안 보일 때 해결법 포함) |
 | `design.html` · `design3d.html` | 🎨 디자인 시안(2D 계절 4종·갤러리 액자 / 🧊 3D 계절 장면, `?s=autumn`). 앱 화면이 아니라 기준 그림 — 디자인을 바꾸면 여기부터 |
 | `js/common.js` | 공통: fbReady·toast·esc·store·modal·SFX, **계절 표 `SEASONS`·`seasonOf(meta)`·`autoSeason()`·`applySeasonTheme(s)`**(--acc 색), `itemOrder`, **사진 줄이기 `shrinkPhoto`**, 계절 모양 오너먼트 `ornCanvas(s, img)`·`ornDataURL`, 가장 먼 자리 `farthestOrder`, **2D 나무 `tree2D(el, s, items, opt)`**, `webglOK`, 갤러리 액자 `showFrame(c, s, id, it, opt)` |
@@ -61,7 +62,7 @@ classList/{코드}                               {name, y(학년도), created}  
 classes/{코드}/meta                            {name, y(학년도), season:'auto'|spring|summer|autumn|winter, open, locked, lim(숫자, 계절마다 한 학생 개수), created}  로그인한 누구나 읽기
 classes/{코드}/roster/{번호}                    {n}  누구나 읽기 · 교사만 쓰기
 classes/{코드}/keys/{번호} · try/{uid} · claim/{번호}   학생 비밀번호(xmas-tree 와 같음, keys 는 아무도 못 읽음)
-classes/{코드}/items/{계절}/{id}                {no, n, uid, k:'photo'|'art', th(썸네일 data: ≤ 2.5만 자), cap(≤40자), at, w, h, hid?, star?(이달의 작품)}
+classes/{코드}/items/{계절}/{id}                {no, n, uid, k:'photo'|'art', th(썸네일 data: ≤ 2.5만 자), cap(≤40자), at, w, h, hid?, star?(이달의 작품), yt?(🎬 유튜브 영상 번호 — 있으면 big 없음)}
                                                누구나 읽기 — 나무·TV 는 이것만 듣는다(가벼움)
 classes/{코드}/big/{계절}/{id}                  큰 그림 data:(< 24만 자) — 누구나 읽기, **누를 때만** 불러옴. 쓰기 = 같은 update 의 '새' items 주인(`newData.parent()…`)·숨김 아님, 지우기 = 예전 items 주인
 classes/{코드}/home/{번호}/{id}                  🏠 집 작품 {no, n, uid, th, cap?, at, w, h, plaza?(광장 전시), hid?(교사 숨김), star?} — 누구나 읽기. 쓰기 = 그 번호를 claim 한 기기·올리기 열림·감상 모드 아님, 고칠 때 th·hid·star 그대로(cap·plaza 만). '00' = 🎓 선생님 작품(교사만, 늘 광장)
@@ -128,7 +129,7 @@ _rv/{버전}                                      규칙 버전 확인(규칙 �
 
 ### 검증 (푸시 전)
 1. `node --check js/*.js` + 규칙 JSON 파싱
-2. `npm i three@0.160.0 --prefix /tmp/three` (CDN 이 막힌 환경) → `cd tools && python3 e2e.py` → '모두 통과 ✅' (70개 — ⑦-2 한꺼번에 받기: 단추·JPG·계절 폴더·이름 — ⑩-2 둘러보기: 걷기·부딪힘·날기·문 앞 들어가기·집 안 벽·문 앞으로 나오기·학생 아이패드 — ⑨-2 집·광장, ⑩ TV 집 들어가기·액자·밖으로)
+2. `npm i three@0.160.0 --prefix /tmp/three` (CDN 이 막힌 환경) → `cd tools && python3 e2e.py` → '모두 통과 ✅' (77개 — ⑦-3 유튜브: 주소 검사·▶ 썸네일·큰 그림 없음·규칙·재생·빼기 — ⑦-2 한꺼번에 받기: 단추·JPG·계절 폴더·이름 — ⑩-2 둘러보기: 걷기·부딪힘·날기·문 앞 들어가기·집 안 벽·문 앞으로 나오기·학생 아이패드 — ⑨-2 집·광장, ⑩ TV 집 들어가기·액자·밖으로)
    - 가짜 FB(`tools/fakefb.js`)는 **쓴 뒤 상태(NEW)로 규칙을 검사**한다(items+big 한 update 시험). 새 경로를 만들면 `canWrite` 도 함께.
    - 교사·학생 A·B 는 한 화면 iframe 셋 — **학생은 `&2d=1`**(소프트웨어 3D 를 iframe 안에서 돌리면 시험 브라우저가 멈춰 다음 화면이 안 열림).
      3D(TV·학생 아이패드 세로)는 ⑩에서 **따로 연 창**에 같은 데이터(`window.__DB` 를 init script 로)를 넣어 시험. 스크린샷 `tools/shots/`(커밋 안 함).

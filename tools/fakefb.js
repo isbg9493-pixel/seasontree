@@ -39,7 +39,7 @@
       var c = m[1], ip = 'classes/' + c + '/items/' + m[2] + '/' + m[3], meta = getP('classes/' + c + '/meta') || {};
       if (!(meta.open === true && meta.locked !== true)) return false;
       var cur = getP(ip), nv = nget(ip);
-      if (cur == null) return nv != null && nv.uid === uid && getP('classes/' + c + '/claim/' + nv.no) === uid && /^data:image\//.test(nv.th || '') && nv.th.length < 40000 && nv.n === getP('classes/' + c + '/roster/' + nv.no + '/n') && (!nv.cap || nv.cap.length <= 40);
+      if (cur == null) return nv != null && nv.uid === uid && getP('classes/' + c + '/claim/' + nv.no) === uid && /^data:image\//.test(nv.th || '') && nv.th.length < 40000 && nv.n === getP('classes/' + c + '/roster/' + nv.no + '/n') && (!nv.cap || nv.cap.length <= 40) && (nv.yt == null || /^[A-Za-z0-9_-]{11}$/.test(nv.yt));
       if (cur.uid !== uid) return false;
       if (nv == null) return true;
       return nv.uid === uid && nv.no === cur.no && nv.k === cur.k && nv.th === cur.th && (nv.hid || null) === (cur.hid || null) && getP('classes/' + c + '/claim/' + cur.no) === uid && (!nv.cap || nv.cap.length <= 40);
