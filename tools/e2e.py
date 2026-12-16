@@ -58,6 +58,9 @@ try:
     if os.path.isfile('/tmp/xz/node_modules/jszip/dist/jszip.min.js'): ctx.route('**/jszip.min.js', lambda r: r.fulfill(path='/tmp/xz/node_modules/jszip/dist/jszip.min.js', content_type='text/javascript'))
     ctx.route('**/i.ytimg.com/**', lambda r: r.fulfill(path=PHOTO, content_type='image/jpeg', headers={'Access-Control-Allow-Origin': '*'}))
     ctx.route('**/www.youtube-nocookie.com/**', lambda r: r.fulfill(body='<html></html>', content_type='text/html'))
+    # 📋 체크보드 명단 가져오기: 엔진(bank-client)을 가짜로 — 연결 코드 모양 검사 + 명단 두 명
+    HUB = "export const configFromCode=(c)=>String(c).split('.').length===3?{}:null;export async function connectHub(c){window.__hubCode=c;return{roster:async()=>[{sid:'s01',no:1,name:'허브하나'},{sid:'s02',no:2,name:'허브둘'}],className:async()=>'5학년 1반'};}"
+    ctx.route('**/wonri-engine/v1/bank-client.js', lambda r: r.fulfill(body=HUB, content_type='text/javascript'))
     ctx.route('**/__h.html', lambda r: r.fulfill(body=H, content_type='text/html'))
     pg.goto(f'http://localhost:{PORT}/__h.html'); time.sleep(1.5)
     DB = lambda: pg.evaluate('window.__DB.data')
@@ -73,6 +76,11 @@ try:
     T = pg.frame_locator('#t')
     T.locator('#pin').fill('1234abcd'); T.locator('#first').click(); time.sleep(.8)
     T.locator('#cname').fill('5학년 1반'); T.locator('#mk').click(); time.sleep(.8)
+    # 📋 체크보드 명단 가져오기 → 명단 칸에 채우기만(저장은 따로)
+    hub = lambda dl: dl.accept('KEY.classcheck-x.asia-southeast1') if dl.type == 'prompt' else dl.accept()
+    pg.on('dialog', hub); T.locator('#rhub').click(); time.sleep(1.0); pg.remove_listener('dialog', hub)
+    check(T.locator('#rtext').input_value() == '1 허브하나\n2 허브둘', '체크보드 명단 가져오기 → 명단 칸에 채움(저장 전)')
+    check(pg.evaluate("localStorage.getItem('st_hub')") == 'KEY.classcheck-x.asia-southeast1', '연결 코드를 이 기기에 기억')
     T.locator('#rtext').fill('김민지\n이준호\n박서연'); T.locator('#rsave').click(); time.sleep(.8)
     d = DB(); code = list(d['classes'].keys())[0]; meta = d['classes'][code]['meta']
     check(meta['season'] == 'auto' and meta['open'] is True and meta['lim'] == 6, '학급 기본값(자동 계절·올리기 열림·6개)')

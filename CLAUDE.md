@@ -31,6 +31,7 @@
 | `design.html` · `design3d.html` | 🎨 디자인 시안(2D 계절 4종·갤러리 액자 / 🧊 3D 계절 장면, `?s=autumn`). 앱 화면이 아니라 기준 그림 — 디자인을 바꾸면 여기부터 |
 | `js/common.js` | 공통: fbReady·toast·esc·store·modal·SFX, **계절 표 `SEASONS`·`seasonOf(meta)`·`autoSeason()`·`applySeasonTheme(s)`**(--acc 색), `itemOrder`, **사진 줄이기 `shrinkPhoto`**, 계절 모양 오너먼트 `ornCanvas(s, img)`·`ornDataURL`, 가장 먼 자리 `farthestOrder`, **2D 나무 `tree2D(el, s, items, opt)`**, `webglOK`, 갤러리 액자 `showFrame(c, s, id, it, opt)` |
 | `js/fb.js` · `js/config.js` | Firebase 연결(`window.FB`, 저장 키 `st_fb`) · `DEFAULT_FB` 연결 코드(비밀 아님) |
+| `js/hub-roster.js` | 📋 **체크보드 명단 가져오기**(2026-12-16, 자체개발앱 공용 — 학습지 저장소와 같은 파일): 교사 👥 명단 탭 [📋 체크보드 명단 가져오기] → 체크보드 연결 코드(한 번 묻고 `st_hub` 에 기억, 기본 연결일 때만 미리 채움) → 엔진 `wonri-engine/v1/bank-client.js` 의 `roster()`(익명 로그인, 전학 간 학생 제외) → **명단 칸에 채우기만**, 저장은 [명단 저장]. 명단은 체크보드에 한 번만 올린다는 원칙 |
 | `js/rules-card.js` | 🛡️ 보안 규칙 도우미(자체개발앱 공용, 교사 설정 탭 맨 위) |
 | `database.rules.json` | 보안 규칙 — setup.html·규칙 카드가 그대로 복사해 준다 |
 | `tools/fakefb.js` + `tools/e2e.py` | 가짜 Firebase + Playwright 흐름 시험 |

@@ -110,7 +110,7 @@ function renderRoster(p) {
   p.innerHTML = '<div class="grid2">' +
     '<section class="card"><h2>명단 올리기</h2><p class="muted small">한 줄에 한 명씩. 번호를 앞에 쓰면 그 번호로(예: <code>3 김민지</code>), 안 쓰면 순서대로 1, 2, 3…</p>' +
     '<textarea id="rtext" rows="12" placeholder="김민지&#10;이준호&#10;박서연">' + esc(nos.map(function (no) { return Number(no) + ' ' + T.roster[no].n; }).join('\n')) + '</textarea>' +
-    '<div class="row"><button class="btn main" id="rsave">명단 저장</button><span class="muted small">이름이 같은 학생은 비밀번호·사진을 그대로 둬요.</span></div></section>' +
+    '<div class="row"><button class="btn main" id="rsave">명단 저장</button><button class="btn ghost" id="rhub">📋 체크보드 명단 가져오기</button><span class="muted small">이름이 같은 학생은 비밀번호·사진을 그대로 둬요.</span></div></section>' +
     '<section class="card"><div class="row between"><h2>비밀번호 정한 학생 ' + done + ' / ' + nos.length + '</h2>' +
     (done < nos.length && nos.length ? '<button class="btn sm ghost" id="rkall">아직인 학생 모두 초기화</button>' : '') + '</div>' +
     '<p class="muted small">학생이 처음 들어올 때 <b>나만 아는 비밀번호 4자리</b>를 스스로 정해요. 잊어버렸거나 다른 친구가 먼저 그 이름으로 정한 것 같으면 [초기화]. (비밀번호는 선생님도 볼 수 없어요)</p>' +
@@ -120,6 +120,18 @@ function renderRoster(p) {
         '<td><button class="btn sm ghost" data-rk="' + no + '">초기화</button></td></tr>';
     }).join('') + '</tbody></table></section></div>';
   $('rsave').onclick = saveRoster;
+  // 📋 체크보드 명단 가져오기(js/hub-roster.js): 명단 칸에 채우기만 — 확인하고 [명단 저장]을 눌러야 저장된다
+  $('rhub').onclick = function () {
+    if (!window.HubRoster) return toast('명단 가져오기 도구를 불러오지 못했어요. 새로 고쳐 주세요.');
+    var b = $('rhub'); b.disabled = true;
+    var mine = !store('st_fb');   // 기본 연결(이 앱을 만든 반)일 때만 체크보드 기본 코드를 미리 채움
+    HubRoster.fetch({ key: 'st_hub', mine: mine }).then(function (r) {
+      b.disabled = false;
+      if (!r.list.length) return toast('체크보드에 명단이 아직 없어요.');
+      $('rtext').value = r.list.map(function (x) { return x.no + ' ' + x.name; }).join('\n');
+      toast('체크보드' + (r.className ? ' "' + r.className + '"' : '') + ' 명단 ' + r.list.length + '명을 채웠어요. 확인하고 [명단 저장]을 눌러 주세요.', 6000);
+    }, function (e) { b.disabled = false; var m = HubRoster.why(e); if (m) toast(m, 6000); });
+  };
   if ($('rkall')) $('rkall').onclick = function () {
     var todo = nos.filter(function (no) { return !T.claim[no]; });
     if (!confirm('아직 못 들어간 학생 ' + todo.length + '명의 비밀번호를 초기화할까요?')) return;
