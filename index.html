@@ -3,14 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="우리 반 나무">
 <meta name="theme-color" content="#F48FB1">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌳</text></svg>">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
-<link rel="stylesheet" href="css/base.css?v=20261216a">
-<link rel="stylesheet" href="css/student.css?v=20261216a">
+<link rel="stylesheet" href="css/base.css?v=20261216b">
+<link rel="stylesheet" href="css/student.css?v=20261216b">
 <!-- 3D 나무(three.js) — tree3d.js 가 불러온다 -->
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.min.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
 <title>사계절 우리 반 나무</title>
 </head>
 <!-- 학생 화면(아이패드): 학급 코드 → 이름 → 비밀번호 → 지금 계절 3D 나무 → 사진·작품 걸기 -->
@@ -19,9 +22,10 @@
 <div id="app" class="app"><div class="fail"><div class="fail-ico">🌳</div><p>불러오는 중…</p></div></div>
 <div id="toast" class="toast hidden"></div>
 <script>window.APP_V = '20261213e';</script>
-<script src="js/config.js?v=20261216a"></script>
-<script src="js/common.js?v=20261216a"></script>
-<script type="module" src="js/fb.js?v=20261216a"></script>
-<script src="js/student.js?v=20261216a"></script>
+<script src="js/appkit.js?v=20261216b" data-net="off"></script>
+<script src="js/config.js?v=20261216b"></script>
+<script src="js/common.js?v=20261216b"></script>
+<script type="module" src="js/fb.js?v=20261216b"></script>
+<script src="js/student.js?v=20261216b"></script>
 </body>
 </html>

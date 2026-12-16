@@ -132,16 +132,16 @@ function renderRoster(p) {
       toast('체크보드' + (r.className ? ' "' + r.className + '"' : '') + ' 명단 ' + r.list.length + '명을 채웠어요. 확인하고 [명단 저장]을 눌러 주세요.', 6000);
     }, function (e) { b.disabled = false; var m = HubRoster.why(e); if (m) toast(m, 6000); });
   };
-  if ($('rkall')) $('rkall').onclick = function () {
+  if ($('rkall')) $('rkall').onclick = async function () {
     var todo = nos.filter(function (no) { return !T.claim[no]; });
-    if (!confirm('아직 못 들어간 학생 ' + todo.length + '명의 비밀번호를 초기화할까요?')) return;
+    if (!await AK.confirm('아직 못 들어간 학생 ' + todo.length + '명의 비밀번호를 초기화할까요?')) return;
     var up = {}; todo.forEach(function (no) { up['keys/' + no] = null; });
     FB.update('classes/' + T.c, up).then(function () { toast(todo.length + '명을 초기화했어요.'); });
   };
   p.querySelectorAll('[data-rk]').forEach(function (b) {
-    b.onclick = function () {
+    b.onclick = async function () {
       var no = b.dataset.rk;
-      if (!confirm(T.roster[no].n + ' 학생의 비밀번호를 초기화할까요?\n지금 접속한 기기는 나가고, 다음에 들어올 때 새 비밀번호를 정해요. (사진은 그대로 남아요)')) return;
+      if (!await AK.confirm(T.roster[no].n + ' 학생의 비밀번호를 초기화할까요?\n지금 접속한 기기는 나가고, 다음에 들어올 때 새 비밀번호를 정해요. (사진은 그대로 남아요)')) return;
       var up = {}; up['keys/' + no] = null; up['claim/' + no] = null;
       FB.update('classes/' + T.c, up).then(function () { toast('초기화했어요.'); });
     };
@@ -192,8 +192,8 @@ function renderItems(p) {
   p.querySelectorAll('[data-view]').forEach(function (b) { b.onclick = function () { showFrame(T.c, s, b.dataset.view, all[b.dataset.view]); }; });
   p.querySelectorAll('[data-hid]').forEach(function (b) { b.onclick = function () { var id = b.dataset.hid; FB.set('classes/' + T.c + '/items/' + s + '/' + id + '/hid', all[id].hid ? null : true); }; });
   p.querySelectorAll('[data-del]').forEach(function (b) {
-    b.onclick = function () {
-      if (!confirm('이 사진을 나무에서 완전히 뺄까요? (큰 그림까지 지워져요)')) return;
+    b.onclick = async function () {
+      if (!await AK.confirm('이 사진을 나무에서 완전히 뺄까요? (큰 그림까지 지워져요)')) return;
       var up = {}; up['items/' + s + '/' + b.dataset.del] = null; up['big/' + s + '/' + b.dataset.del] = null;
       FB.update('classes/' + T.c, up);
     };
@@ -225,8 +225,8 @@ function renderHomeWorks(p) {
   p.querySelectorAll('[data-hpl]').forEach(function (b) { b.onclick = function () { var x = at(b.dataset.hpl); FB.set('classes/' + T.c + '/home/' + x.no + '/' + x.id + '/plaza', x.w.plaza ? null : true); }; });
   p.querySelectorAll('[data-hhid]').forEach(function (b) { b.onclick = function () { var x = at(b.dataset.hhid); FB.set('classes/' + T.c + '/home/' + x.no + '/' + x.id + '/hid', x.w.hid ? null : true); }; });
   p.querySelectorAll('[data-hdel]').forEach(function (b) {
-    b.onclick = function () {
-      var x = at(b.dataset.hdel); if (!confirm('이 작품을 완전히 뺄까요? (집·광장 모두, 큰 그림까지)')) return;
+    b.onclick = async function () {
+      var x = at(b.dataset.hdel); if (!await AK.confirm('이 작품을 완전히 뺄까요? (집·광장 모두, 큰 그림까지)')) return;
       var up = {}; up['home/' + x.no + '/' + x.id] = null; up['hbig/' + x.no + '/' + x.id] = null; FB.update('classes/' + T.c, up);
     };
   });
@@ -298,7 +298,7 @@ function buildPhotoZip(keys, onStep) {
   });
   if (!jobs.length) return Promise.resolve(null);
   var zip, miss = 0;
-  return loadJS('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js').then(function () {
+  return loadJS('vendor/jszip.min.js').then(function () {
     zip = new window.JSZip();
     // 한 장씩 차례로(큰 그림을 한꺼번에 받으면 아이패드 메모리가 모자랄 수 있어서)
     return jobs.reduce(function (pr, j, i) {
@@ -415,8 +415,8 @@ function renderSet(p) {
     var up = {}; up['classes/' + T.c + '/meta/name'] = n; up['classList/' + T.c + '/name'] = n;
     FB.update('', up).then(function () { toast('이름을 바꿨어요.'); });
   };
-  $('delc').onclick = function () {
-    if (prompt('정말 지우려면 학급 코드 ' + T.c + ' 를 넣어 주세요.') !== T.c) return;
+  $('delc').onclick = async function () {
+    if (await AK.prompt('정말 지우려면 학급 코드 ' + T.c + ' 를 넣어 주세요.') !== T.c) return;
     var up = {}; up['classes/' + T.c] = null; up['classList/' + T.c] = null;
     FB.update('', up).then(function () { delete T.classes[T.c]; toast('학급을 지웠어요.'); home(); });
   };

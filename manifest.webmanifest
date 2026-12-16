@@ -1,0 +1,20 @@
+{
+  "name": "사계절 우리 반 나무",
+  "short_name": "우리 반 나무",
+  "display": "browser",
+  "background_color": "#eaf6ff",
+  "theme_color": "#eaf6ff",
+  "icons": [
+    {
+      "src": "icons/icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

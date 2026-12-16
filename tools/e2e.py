@@ -46,6 +46,8 @@ try:
     br = p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
     ctx = br.new_context(viewport={'width': 2000, 'height': 1740})
     for pat, fn in []: pass
+    # 앱 안 확인·입력 창(appkit.js): 확인은 늘 '예', 입력은 물음에 맞는 글 (예전의 브라우저 기본 창 받기 자리)
+    ctx.add_init_script("window.__AK_AUTO = function (kind, msg, opt) { if (kind !== 'prompt') return true; return /연결 코드/.test(msg) ? 'KEY.classcheck-x.asia-southeast1' : /한 줄/.test(msg) ? '축구 대회 결승!' : (opt && opt.value) || ''; };")
     pg = ctx.new_page()
     pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'favicon' not in m.text else None)
     pg.on('pageerror', lambda e: errs.append('PAGEERR ' + str(e)))

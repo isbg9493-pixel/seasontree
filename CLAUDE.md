@@ -130,7 +130,7 @@ _rv/{버전}                                      규칙 버전 확인(규칙 �
 
 ### 검증 (푸시 전)
 1. `node --check js/*.js` + 규칙 JSON 파싱
-2. `npm i three@0.160.0 --prefix /tmp/three` (CDN 이 막힌 환경) → `cd tools && python3 e2e.py` → '모두 통과 ✅' (77개 — ⑦-3 유튜브: 주소 검사·▶ 썸네일·큰 그림 없음·규칙·재생·빼기 — ⑦-2 한꺼번에 받기: 단추·JPG·계절 폴더·이름 — ⑩-2 둘러보기: 걷기·부딪힘·날기·문 앞 들어가기·집 안 벽·문 앞으로 나오기·학생 아이패드 — ⑨-2 집·광장, ⑩ TV 집 들어가기·액자·밖으로)
+2. `cd tools && python3 e2e.py`(three.js 는 이제 저장소 안 vendor/ — 따로 받을 것 없음) → '모두 통과 ✅' (77개 — ⑦-3 유튜브: 주소 검사·▶ 썸네일·큰 그림 없음·규칙·재생·빼기 — ⑦-2 한꺼번에 받기: 단추·JPG·계절 폴더·이름 — ⑩-2 둘러보기: 걷기·부딪힘·날기·문 앞 들어가기·집 안 벽·문 앞으로 나오기·학생 아이패드 — ⑨-2 집·광장, ⑩ TV 집 들어가기·액자·밖으로)
    - 가짜 FB(`tools/fakefb.js`)는 **쓴 뒤 상태(NEW)로 규칙을 검사**한다(items+big 한 update 시험). 새 경로를 만들면 `canWrite` 도 함께.
    - 교사·학생 A·B 는 한 화면 iframe 셋 — **학생은 `&2d=1`**(소프트웨어 3D 를 iframe 안에서 돌리면 시험 브라우저가 멈춰 다음 화면이 안 열림).
      3D(TV·학생 아이패드 세로)는 ⑩에서 **따로 연 창**에 같은 데이터(`window.__DB` 를 init script 로)를 넣어 시험. 스크린샷 `tools/shots/`(커밋 안 함).
@@ -139,3 +139,12 @@ _rv/{버전}                                      규칙 버전 확인(규칙 �
 ## 9. 배포
 GitHub Pages: Settings → Pages → `main` / `(root)`.
 주소(예정): `https://isbg9493-pixel.github.io/seasontree/` (학생) · `…/tree.html?c=코드` (TV) · `…/teacher.html` (교사) · `…/setup.html` · `…/design.html`(시안)
+
+## 🧰 공용 도우미 `appkit.js` · 홈 화면 아이콘 · vendor (2026-12-16, 자체개발앱 공용 — rules-card.js 처럼 여러 앱이 같은 파일)
+- **확인·입력 창**: 브라우저 기본 `confirm`·`prompt` 대신 `await AK.confirm(글, {danger, ok, cancel})` · `await AK.prompt(글, {value, password})` · `await AK.alert(글)` — **부르는 함수는 async**. 새 코드에 기본 창을 쓰지 않는다(아이패드에서 투박하고 전체 화면이 풀림). 시험에서는 `window.__AK_AUTO = true`(늘 '예') 또는 AK 대역.
+- **새 버전 알림**: 서버 html 에 적힌 `appkit.js?v=` 가 지금 화면 것보다 새것이면 아래에 '🔄 새 버전이 나왔어요' 알약(누르면 새로 고침), 5분 넘게 덮어 두었다 다시 연 화면은 글을 쓰는 중이 아니면 저절로 새로 고침. **appkit.js 태그의 ?v 도 다른 파일과 함께 올려야 알림이 뜬다.** 방해하면 안 되는 화면은 `data-fresh="off"`.
+- **연결 끊김 띠**: 인터넷이 끊기면 위에 띠(`AK.net(false)` 로 앱이 직접 알릴 수도). 자기 띠(#conn)가 있는 화면은 `data-net="off"`.
+- **🏠 홈 화면 아이콘**: `icons/icon-180·512.png`(직접 그린 그림) + `manifest.webmanifest`. display 는 일부러 `browser`(홈 화면에 추가해도 사파리로 열림 — standalone 은 로그인·저장이 사파리와 따로 놀고 다른 앱으로 가는 새 탭이 겹친 창으로 열린다).
+- **📦 바깥 도구는 `vendor/` 에**(학교망이 외부 주소를 막아도 열리게, 같은 버전 파일 그대로): three.js 0.160 `vendor/three/`(build + 쓰는 애드온과 그것이 부르는 파일만 — html 의 importmap 이 여기를 가리킴. **새 애드온을 import 하면 그 파일과 딸린 파일을 vendor 에 넣는다**) · qrcodejs `qrcode.min.js` · JSZip 3.10.1 `jszip.min.js`. 글꼴(Jua·Pretendard)과 Firebase SDK 는 그대로 CDN — 글꼴은 못 받아도 기기 글꼴로 보이고, Firebase 는 서버가 막히면 어차피 못 쓴다. 버전을 올릴 때는 파일을 바꿔 넣는다.
+- **♿** 밝은 화면 고정(`color-scheme:light`) · 기기의 '움직임 줄이기'를 따른다(css 끝).
+- `js/hub-roster.js`(공용)는 AK 가 있으면 앱 안 입력 창, 없으면 기본 창. 시험(e2e)은 `ctx.add_init_script` 의 `__AK_AUTO` 함수가 물음에 맞는 글을 돌려준다.

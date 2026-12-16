@@ -175,7 +175,7 @@ function enterHome() {
     '<p class="tip" id="tip"></p>' +
     '<section class="acts" id="acts"></section>' +
     '<section class="card mine" id="mine"></section>';
-  $('out').onclick = function () { if (!confirm('이 기기에서 나갈까요? 다음에 비밀번호로 다시 들어와요.')) return; store('st_me_' + S.c, null); S.me = ''; showNames(); };
+  $('out').onclick = async function () { if (!await AK.confirm('이 기기에서 나갈까요? 다음에 비밀번호로 다시 들어와요.')) return; store('st_me_' + S.c, null); S.me = ''; showNames(); };
   // 🚶 둘러보기(1인칭): 3D 나무가 생긴 뒤에만 보임. 다시 누르면 돌려 보기로
   $('walk').onclick = function () { if (!S.t3 || !S.t3.setMode) return; var on = S.t3.getMode() !== 'walk'; S.t3.setMode(on ? 'walk' : 'orbit'); this.textContent = on ? '↩ 돌려 보기' : '🚶 둘러보기'; var st = $('stage'); if (on && st && st.scrollIntoView) st.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
   $('mode').onclick = function () { $('walk').classList.add('hidden'); $('walk').textContent = '🚶 둘러보기'; store('st_2d', want3D() ? true : null); if (S.t3) { S.t3.dispose(); S.t3 = null; } $('stage').innerHTML = ''; drawTree(false); renderHead(); };
@@ -274,13 +274,13 @@ function pick(id) {
   showFrame(S.c, s, id, it, {
     actions: acts,
     bind: function () {
-      if ($('ecap')) $('ecap').onclick = function () {
-        var v = prompt('한 줄 소개 (40자까지)', it.cap || ''); if (v == null) return;
+      if ($('ecap')) $('ecap').onclick = async function () {
+        var v = await AK.prompt('한 줄 소개 (40자까지)', it.cap || ''); if (v == null) return;
         v = v.trim().slice(0, 40);
         FB.set('classes/' + S.c + '/items/' + s + '/' + id + '/cap', v || null).then(function () { toast('고쳤어요!'); closeModal(); }, function () { toast('고치지 못했어요. 올리기가 닫혔는지 확인해 주세요.'); });
       };
-      if ($('edel')) $('edel').onclick = function () {
-        if (!confirm('이 사진을 나무에서 뺄까요?')) return;
+      if ($('edel')) $('edel').onclick = async function () {
+        if (!await AK.confirm('이 사진을 나무에서 뺄까요?')) return;
         var up = {}; up['items/' + s + '/' + id] = null; up['big/' + s + '/' + id] = null;
         FB.update('classes/' + S.c, up).then(function () { toast('뺐어요.'); closeModal(); }, function () { toast('빼지 못했어요. 다시 눌러 주세요.'); });
       };
@@ -348,12 +348,12 @@ function pickArt(no, id) {
       if ($('aPl')) $('aPl').onclick = function () {
         FB.set(P + '/plaza', w.plaza ? null : true).then(function () { toast(w.plaza ? '광장에서 내렸어요. 내 집에는 그대로 있어요.' : '🖼️ 광장 이젤에 걸었어요!'); closeModal(); if (!w.plaza && S.t3) { S.t3.exitHouse(); var b = $('hbar'); if (b) b.remove(); setTimeout(function () { S.t3.focusArt(no, id); }, 400); } }, function () { toast('바꾸지 못했어요.'); });
       };
-      if ($('aCap')) $('aCap').onclick = function () {
-        var v = prompt('한 줄 소개 (40자까지)', w.cap || ''); if (v == null) return;
+      if ($('aCap')) $('aCap').onclick = async function () {
+        var v = await AK.prompt('한 줄 소개 (40자까지)', w.cap || ''); if (v == null) return;
         FB.set(P + '/cap', v.trim().slice(0, 40) || null).then(function () { toast('고쳤어요!'); closeModal(); }, function () { toast('고치지 못했어요.'); });
       };
-      if ($('aDel')) $('aDel').onclick = function () {
-        if (!confirm('이 작품을 내 집에서 뺄까요? (광장에서도 빠져요)')) return;
+      if ($('aDel')) $('aDel').onclick = async function () {
+        if (!await AK.confirm('이 작품을 내 집에서 뺄까요? (광장에서도 빠져요)')) return;
         var up = {}; up['home/' + no + '/' + id] = null; up['hbig/' + no + '/' + id] = null;
         FB.update('classes/' + S.c, up).then(function () { toast('뺐어요.'); closeModal(); }, function () { toast('빼지 못했어요.'); });
       };
