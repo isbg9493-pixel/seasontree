@@ -27,6 +27,11 @@ function toast(msg, ms) {
   t.textContent = msg; t.classList.remove('hidden');
   clearTimeout(t._h); t._h = setTimeout(function () { t.classList.add('hidden'); }, ms || 3200);
 }
+/* 예전 코드로 들어오면 옮긴 학급 코드로 다시 연다(예전 트리 옮기기가 남긴 meta.alias) */
+function followAlias(c, m) {
+  if (!m || !m.alias || m.alias === c || !/^\d{4}$/.test(m.alias)) return false;
+  var u = new URL(location.href); u.searchParams.set('c', m.alias); location.replace(u.toString()); return true;
+}
 function qs(k) { return new URLSearchParams(location.search).get(k); }
 /** 지금 주소의 폴더 (index.html, tree.html 주소를 만들 때) */
 function baseURL() { return location.origin + location.pathname.replace(/[^/]*$/, ''); }

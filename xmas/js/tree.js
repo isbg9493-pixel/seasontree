@@ -45,6 +45,7 @@ function start() {
   $('board').classList.toggle('names', V.names);
   snow();
   FB.on('classes/' + c + '/meta', function (m) {
+    if (followAlias(c, m)) return;
     V.meta = m;
     if (!m) { $('title').textContent = '없는 학급이에요'; return; }
     $('title').textContent = m.name + ' 크리스마스트리' + (VIEW ? ' 👪 감상' : '');

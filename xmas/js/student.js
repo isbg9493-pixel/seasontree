@@ -44,6 +44,7 @@ function showCode(msg) {
 
 function openClass(c) {
   FB.get('classes/' + c + '/meta').then(function (meta) {
+    if (meta && meta.alias && meta.alias !== c && /^\d{4}$/.test(meta.alias)) { store('xt_c', meta.alias); return openClass(meta.alias); }
     if (!meta) { store('xt_c', null); return showCode('그런 학급 코드가 없어요. 다시 확인해 주세요.'); }
     S.c = c; store('xt_c', c);
     stopAll();

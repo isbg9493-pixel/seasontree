@@ -10,7 +10,7 @@
  */
 'use strict';
 
-var V = { c: (qs('c') || '').replace(/\D/g, ''), meta: null, items: {}, home: {}, roster: {}, plazaSeen: null, cur: 'spring', view: '', t3: null, seen: null, roster: {} };
+var V = { c: (qs('c') || '').replace(/\D/g, ''), meta: null, items: {}, raw: {}, x: {}, home: {}, roster: {}, plazaSeen: null, cur: 'spring', view: '', t3: null, seen: null, roster: {} };
 var VIEW_ONLY = qs('view') === '1', MASK = qs('nm') === '0', FORCE_2D = qs('2d') === '1';
 
 fbReady.then(boot, fbFail);
@@ -19,6 +19,7 @@ function boot() {
   if (V.c.length !== 4) { document.body.innerHTML = '<div class="fail"><div class="fail-ico">🌳</div><h2>학급 코드가 없어요</h2><p>선생님 화면 ⚙️ 설정에서 [📺 TV 나무 열기]로 들어와 주세요.</p></div>'; return; }
   if (VIEW_ONLY) $('qr').classList.add('hidden');
   FB.on('classes/' + V.c + '/meta', function (m) {
+    if (followAlias(V.c, m)) return;
     if (!m) { document.body.innerHTML = '<div class="fail"><div class="fail-ico">🌳</div><h2>그런 학급이 없어요</h2></div>'; return; }
     V.meta = m; var was = V.cur; V.cur = seasonOf(m);
     if (!V.view) V.view = SEASONS[qs('s')] ? qs('s') : V.cur;
@@ -26,14 +27,16 @@ function boot() {
     $('cname').textContent = m.name + (VIEW_ONLY ? ' · 감상' : '');
     draw(false);
   });
-  FB.on('classes/' + V.c + '/items', function (it) {
-    var prev = V.seen; V.items = it || {};
+  var onItems = function () {
+    var prev = V.seen; V.items = withXmas(V.raw, V.x);
     var s = V.view && V.items[V.view] || {};
     var fresh = prev ? itemOrder(s).filter(function (id) { return !prev[id]; }) : [];
     V.seen = {}; SEASON_KEYS.forEach(function (k) { Object.keys(V.items[k] || {}).forEach(function (id) { V.seen[id] = 1; }); });
     draw(fresh.length > 0);
     if (fresh.length) celebrate(fresh[fresh.length - 1]);
-  });
+  };
+  FB.on('classes/' + V.c + '/items', function (it) { V.raw = it || {}; onItems(); });
+  FB.on('classes/' + V.c + '/xitems', function (x) { V.x = x || {}; onItems(); }, function () { V.x = {}; });
   FB.on('classes/' + V.c + '/roster', function (r) { V.roster = r || {}; village(); });
   FB.on('classes/' + V.c + '/home', function (h) {
     V.home = h || {};

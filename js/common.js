@@ -234,6 +234,27 @@ function ornCanvas(s, img) {
   }
   return c;
 }
+/* 🎄 크리스마스(xitems)의 오너먼트·선물을 겨울 나무에도 건다(2026-12-20).
+ *  크리스마스 작품은 xitems 에만 있어서 사계절 나무의 겨울 나무·선생님 사진 관리가 비어 보였다.
+ *  id 는 'x_'+원래 id, xm 에 원래 id 를 남긴다 → 고치기·숨기기·빼기는 xitems 쪽에서. 큰 그림이 없어서 액자는 이 그림(img)으로 보인다. */
+function xmasOrns(x) {
+  var o = {};
+  Object.keys(x || {}).forEach(function (id) {
+    var it = x[id]; if (!it || !it.img || (it.t !== 'orn' && it.t !== 'gift')) return;
+    o['x_' + id] = { no: it.no, n: it.n, uid: it.uid, k: 'art', th: it.img, at: it.at || 0, hid: it.hid || null, cap: it.txt || '', xm: id };
+  });
+  return o;
+}
+function withXmas(items, x) {
+  var r = Object.assign({}, items || {});
+  var w = xmasOrns(x); if (Object.keys(w).length) r.winter = Object.assign({}, r.winter || {}, w);
+  return r;
+}
+/* 예전 크리스마스트리 코드로 들어오면(옮길 때 다른 학급으로 옮긴 경우) 새 학급 코드로 바꿔 다시 연다 */
+function followAlias(c, m) {
+  if (!m || !m.alias || m.alias === c || !/^\d{4}$/.test(m.alias)) return false;
+  var u = new URL(location.href); u.searchParams.set('c', m.alias); location.replace(u.toString()); return true;
+}
 /** 썸네일 dataURL → 오너먼트 그림 dataURL (교사 목록·2D 나무용, 한 번 만든 것은 기억) */
 var _ornCache = {};
 function ornDataURL(s, th) {

@@ -29,7 +29,7 @@ var XIMP = (function () {
   }
 
   /* 한 학급 옮기기. src = 예전 학급 자료, tc = 이 앱의 학급 코드, isNew = 새로 만들지 */
-  async function run(src, tc, isNew, say) {
+  async function run(src, tc, isNew, say, sc) {
     var P = 'classes/' + tc, now = Date.now(), res = { fail: {} };
     if (isNew) {
       var m = src.meta || {}, name = m.name || ('학급 ' + tc), up = {};
@@ -41,6 +41,11 @@ var XIMP = (function () {
       // 예전 트리에서 옮겨 왔다는 표시: 학생 화면이 '예전 비밀번호를 넣으세요' 안내를 띄운다
       await FB.set(P + '/meta/xmig', true).catch(function () {});
       if (src.meta && src.meta.lim) await FB.set(P + '/meta/xlim', src.meta.lim).catch(function () {});
+    }
+    // 예전 코드(sc)와 다른 학급으로 옮기면, 비어 있는 예전 코드 자리에 '이 학급으로 가세요' 표시를 남긴다(예전 QR·주소용)
+    if (sc && sc !== tc) {
+      var old = await FB.get('classes/' + sc + '/meta').catch(function () { return null; });
+      if (!old || old.alias) await FB.set('classes/' + sc + '/meta', { name: (src.meta && src.meta.name) || tc, alias: tc }).catch(function () {});
     }
     var roster = (await FB.get(P + '/roster')) || {};
     if (!stuNos(roster).length) {
@@ -127,7 +132,7 @@ var XIMP = (function () {
         var sc = jobs[i][0], v = jobs[i][1], isNew = v.indexOf('new:') === 0, tc = isNew ? v.slice(4) : v;
         var nm = (cls[sc].meta && cls[sc].meta.name) || sc;
         try {
-          var r = await run(cls[sc], tc, isNew, function (t) { msg.textContent = nm + ': ' + t; });
+          var r = await run(cls[sc], tc, isNew, function (t) { msg.textContent = nm + ': ' + t; }, sc);
           var bad = 0; Object.keys(r.fail).forEach(function (k) { bad += (r.fail[k] || []).length; });
           lines.push('✅ ' + nm + ' → 코드 ' + tc + ': 작품 ' + r.items + '개, 편지 ' + (r.letters || 0) + '통, 선물 배달 ' + (r.deliv || 0) + '개, 비밀번호 ' + r.keys + '명' + (bad ? ' (⚠️ ' + bad + '개는 넣지 못함 — 명단 이름이 다를 수 있어요)' : ''));
           if (isNew) T.classes[tc] = { name: nm, created: Date.now() };

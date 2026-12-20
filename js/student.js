@@ -43,6 +43,7 @@ function showCode(msg) {
 
 function openClass(c) {
   FB.get('classes/' + c + '/meta').then(function (meta) {
+    if (meta && meta.alias && meta.alias !== c && /^\d{4}$/.test(meta.alias)) { store('st_c', meta.alias); return openClass(meta.alias); }
     if (!meta) { store('st_c', null); return showCode('그런 학급 코드가 없어요. 다시 확인해 주세요.'); }
     S.c = c; store('st_c', c);
     stopAll();
@@ -63,10 +64,10 @@ function openClass(c) {
       S.home = h || {};
       if (S.me) { renderVillage(); renderActs(); renderMine(); }
     }, function () { S.home = {}; }));
-    S.offs.push(FB.on('classes/' + c + '/items', function (it) {
-      S.items = it || {};
-      if (S.me) { drawTree(true); renderActs(); renderMine(); renderTabs(); }
-    }));
+    S.raw = {}; S.x = {};
+    var onItems = function () { S.items = withXmas(S.raw, S.x); if (S.me) { drawTree(true); renderActs(); renderMine(); renderTabs(); } };
+    S.offs.push(FB.on('classes/' + c + '/items', function (it) { S.raw = it || {}; onItems(); }));
+    S.offs.push(FB.on('classes/' + c + '/xitems', function (x) { S.x = x || {}; onItems(); }, function () { S.x = {}; }));
     var saved = store('st_me_' + c);
     FB.get('classes/' + c + '/claim').then(function (cl) {
       if (saved && cl && cl[saved] === FB.uid) { S.me = saved; enterHome(); } else showNames();
@@ -160,7 +161,7 @@ function isOpen() { return S.meta && S.meta.open === true && S.meta.locked !== t
 function hlim() { var L = S.meta && S.meta.hlim; return typeof L === 'number' ? L : HLIM_DEFAULT; }
 function lim() { var L = S.meta && S.meta.lim; return typeof L === 'number' ? L : LIM_DEFAULT; }
 function seasonItems(s) { return (S.items && S.items[s]) || {}; }
-function myIds(s) { var it = seasonItems(s); return itemOrder(it, { all: true }).filter(function (id) { return it[id].no === S.me; }); }
+function myIds(s) { var it = seasonItems(s); return itemOrder(it, { all: true }).filter(function (id) { return it[id].no === S.me && !it[id].xm; }); }  // 크리스마스 작품은 크리스마스 화면에서 고친다
 function canEdit() { return S.view === S.cur && isOpen(); }
 function want3D() { return webglOK() && store('st_2d') !== true && !/[?&]2d=1/.test(location.search); }
 
@@ -267,8 +268,8 @@ function renderMine() {
 /** 오너먼트를 눌렀을 때: 갤러리 액자로 크게 (내 것이면 한 줄 고치기·빼기) */
 function pick(id) {
   var s = S.view, it = seasonItems(s)[id]; if (!it) return;
-  var mine = it.no === S.me && it.uid === FB.uid;
-  var acts = mine && canEdit()
+  var mine = it.no === S.me && it.uid === FB.uid && !it.xm;
+  var acts = it.xm ? '<p class="hint">🎄 크리스마스 마을에서 건 작품이에요. 고치려면 크리스마스 마을로 가요.</p>' : mine && canEdit()
     ? '<div class="row end" style="margin-top:14px"><button class="btn ghost" id="ecap">✏️ 한 줄 고치기</button><button class="btn danger" id="edel">🗑 빼기</button></div>'
     : mine && S.view !== S.cur ? '<p class="hint">지난 계절 사진은 고칠 수 없어요.</p>' : '';
   showFrame(S.c, s, id, it, {

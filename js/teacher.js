@@ -92,8 +92,10 @@ function openClass(c) {
   T.offs.push(FB.on(P + 'roster', function (v) { T.roster = v || {}; if (T.tab === 'roster') render(); }));
   T.offs.push(FB.on(P + 'claim', function (v) { T.claim = v || {}; if (T.tab === 'roster') render(); }));
   T.offs.push(FB.on(P + 'home', function (v) { T.home = v || {}; if (T.tab === 'items') render(); }, function () { T.home = {}; }));
+  T.raw = {}; T.x = {};
+  T.offs.push(FB.on(P + 'xitems', function (v) { T.x = v || {}; T.items = withXmas(T.raw, T.x); if (T.tab === 'items') render(); }, function () { T.x = {}; }));
   T.offs.push(FB.on(P + 'items', function (v) {
-    T.items = v || {};
+    T.raw = v || {}; T.items = withXmas(T.raw, T.x);
     var n = 0; SEASON_KEYS.forEach(function (s) { n += Object.keys(T.items[s] || {}).length; }); badge('items', n);
     if (T.tab === 'items') render();
   }));
@@ -181,7 +183,7 @@ function renderItems(p) {
     '<div class="igrid">' + (ids.length ? ids.map(function (id) {
       var it = all[id];
       return '<div class="ic' + (it.hid ? ' hid' : '') + '"><button class="ith" data-view="' + esc(id) + '"><img alt="" data-th="' + esc(id) + '"></button><b>' + esc(whoLabel(it)) + '</b>' +
-        '<small>' + (it.k === 'art' ? '🎨 작품' : '📷 사진') + ' · ' + timeAgo(it.at) + '</small>' + (it.cap ? '<span class="cap">' + esc(it.cap) + '</span>' : '') +
+        '<small>' + (it.xm ? '🎄 크리스마스' : it.k === 'art' ? '🎨 작품' : '📷 사진') + ' · ' + timeAgo(it.at) + '</small>' + (it.cap ? '<span class="cap">' + esc(it.cap) + '</span>' : '') +
         '<div class="row"><button class="btn sm" data-hid="' + esc(id) + '">' + (it.hid ? '보이기' : '숨기기') + '</button><button class="btn sm danger" data-del="' + esc(id) + '">빼기</button></div></div>';
     }).join('') : '<p class="muted">이 계절에는 아직 걸린 것이 없어요.</p>') + '</div></section>';
   p.querySelectorAll('[data-ps]').forEach(function (b) { b.onclick = function () { T.ps = b.dataset.ps; render(); }; });
@@ -190,11 +192,13 @@ function renderItems(p) {
   $('tAddA').onclick = function () { teacherCompose(s, 'art'); };
   p.querySelectorAll('img[data-th]').forEach(function (im) { var id = im.dataset.th; ornDataURL(s, all[id].th).then(function (u) { im.src = u; }); });
   p.querySelectorAll('[data-view]').forEach(function (b) { b.onclick = function () { showFrame(T.c, s, b.dataset.view, all[b.dataset.view]); }; });
-  p.querySelectorAll('[data-hid]').forEach(function (b) { b.onclick = function () { var id = b.dataset.hid; FB.set('classes/' + T.c + '/items/' + s + '/' + id + '/hid', all[id].hid ? null : true); }; });
+  p.querySelectorAll('[data-hid]').forEach(function (b) { b.onclick = function () { var id = b.dataset.hid; FB.set('classes/' + T.c + (all[id].xm ? '/xitems/' + all[id].xm : '/items/' + s + '/' + id) + '/hid', all[id].hid ? null : true); }; });
   p.querySelectorAll('[data-del]').forEach(function (b) {
     b.onclick = async function () {
       if (!await AK.confirm('이 사진을 나무에서 완전히 뺄까요? (큰 그림까지 지워져요)')) return;
-      var up = {}; up['items/' + s + '/' + b.dataset.del] = null; up['big/' + s + '/' + b.dataset.del] = null;
+      var it = all[b.dataset.del], up = {};
+      if (it && it.xm) up['xitems/' + it.xm] = null;   // 크리스마스 작품: 크리스마스 트리에서도 빠짐
+      else { up['items/' + s + '/' + b.dataset.del] = null; up['big/' + s + '/' + b.dataset.del] = null; }
       FB.update('classes/' + T.c, up);
     };
   });
