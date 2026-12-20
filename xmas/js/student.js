@@ -107,6 +107,7 @@ function askKey(no, forceMode) {
   modal('<h3>' + esc(n) + (isNew ? ', 처음 왔어요! 👋' : ' 맞나요?') + '</h3>' +
     (isNew
       ? '<p class="muted">나만 아는 <b>비밀번호 4자리</b>를 정해요. 이 번호가 있어야 내 편지를 나만 볼 수 있어요.<br>🔒 친구에게 알려 주지 마세요. 잊어버리면 선생님께 말해요.</p>' +
+        (S.meta && S.meta.xmig ? '<p class="hint">🎄 예전 크리스마스트리에서 쓰던 비밀번호가 있으면 <b>그 번호를 두 번</b> 넣어 주세요. 편지와 작품이 그대로 있어요.</p>' : '') +
         '<input id="key" inputmode="numeric" maxlength="4" placeholder="새 비밀번호" autocomplete="off" class="keyin">' +
         '<input id="key2" inputmode="numeric" maxlength="4" placeholder="한 번 더" autocomplete="off" class="keyin" style="margin-top:10px">'
       : '<p class="muted">내가 정한 <b>비밀번호 4자리</b>를 넣어 주세요.</p>' +
@@ -183,7 +184,7 @@ function goTab(t) {
 }
 function myName() { return S.roster[S.me] ? S.roster[S.me].n : ''; }
 function isOpen() { return S.meta && S.meta.open === true && S.meta.locked !== true; }
-function lim(t) { var L = (S.meta && S.meta.lim) || {}; return L[t] != null ? L[t] : KINDS[t].max; }
+function lim(t) { var m = S.meta || {}, L = m.xlim || (typeof m.lim === 'object' && m.lim) || {}; return L[t] != null ? L[t] : KINDS[t].max; }
 function myCount(t) { return Object.keys(S.items).filter(function (id) { var it = S.items[id]; return it && it.no === S.me && it.t === t; }).length; }
 
 function renderHead() {

@@ -50,8 +50,11 @@ function home() {
     '<section class="card"><h2>학급 만들기</h2><div class="row"><input id="cname" placeholder="예: 5학년 1반" maxlength="30" style="flex:1"><button class="btn red" id="mk">만들기</button></div></section>' +
     '<section class="card"><h2>내 학급</h2><div class="clist">' + (ids.length ? ids.map(function (c) {
       return '<button class="cl" data-c="' + c + '"><b>' + esc(T.classes[c].name) + '</b><span>코드 ' + c + '</span></button>';
-    }).join('') : '<p class="muted">아직 없어요. 위에서 학급을 만들어 주세요.</p>') + '</div></section>';
+    }).join('') : '<p class="muted">아직 없어요. 위에서 학급을 만들어 주세요.</p>') + '</div></section>' +
+    '<section class="card"><h2>📥 예전 크리스마스트리 옮기기</h2><p class="muted small">예전 \'우리 반 크리스마스트리\' Firebase 콘솔 → Realtime Database → ⋮ → JSON 내보내기로 받은 파일을 고르면 작품·편지·선물이 여기로 옮겨져요.</p>' +
+    '<button class="btn" id="imp">파일 고르기</button></section>';
   $('mk').onclick = makeClass;
+  $('imp').onclick = function () { XIMP.open(); };
   main().querySelectorAll('.cl').forEach(function (b) { b.onclick = function () { openClass(b.dataset.c); }; });
 }
 function makeClass() {
@@ -59,8 +62,9 @@ function makeClass() {
   var code; for (var i = 0; i < 50; i++) { code = String(1000 + Math.floor(Math.random() * 9000)); if (!T.classes[code]) break; }
   var now = Date.now();
   var up = {};
-  up['classes/' + code + '/meta'] = { name: name, open: true, letters: true, locked: false, created: now, lim: { orn: 3, gift: 2, card: 1, stk: 2 } };
-  up['classList/' + code] = { name: name, created: now };
+  var yy = new Date().getMonth() < 2 ? new Date().getFullYear() - 1 : new Date().getFullYear();
+  up['classes/' + code + '/meta'] = { name: name, y: yy, season: 'auto', open: true, letters: true, locked: false, created: now, xlim: { orn: 3, gift: 2, card: 1, stk: 2 } };
+  up['classList/' + code] = { name: name, y: yy, created: now };
   FB.update('', up).then(function () { T.classes[code] = { name: name, created: now }; toast('학급을 만들었어요! 명단을 올려 주세요.'); openClass(code); }, function (e) { toast('만들지 못했어요: ' + (e.code || e.message)); });
 }
 
@@ -89,10 +93,17 @@ function openClass(c) {
     badge('mail', Object.keys(T.mail).filter(function (id) { return !T.mail[id].re; }).length, true);
     if (T.tab === 'mail') render();
   }, function () {}));
-  T.offs.push(FB.on(P + 'claim', function (v) { T.claim = v || {}; if (T.tab === 'roster') render(); }));
-  T.offs.push(FB.on(P + 'xitems', function (v) { T.items = v || {}; badge('items', Object.keys(T.items).length); if (T.tab === 'items') render(); }));
+  T.offs.push(FB.on(P + 'claim', function (v) { T.claim = v || {}; fixOwners(); if (T.tab === 'roster') render(); }));
+  T.offs.push(FB.on(P + 'xitems', function (v) { T.items = v || {}; fixOwners(); badge('items', Object.keys(T.items).length); if (T.tab === 'items') render(); }));
   T.offs.push(FB.on(P + 'deliv', function (v) { T.deliv = v || {}; if (T.tab === 'items') render(); }));
   T.offs.push(FB.on(P + 'reports', function (v) { T.reports = v || {}; var n = Object.keys(T.reports).length; badge('reports', n, true); if (T.tab === 'reports') render(); }));
+}
+/* 옮겨 온 작품(예전 트리)이나 기기를 바꾼 학생의 작품: 지금 그 번호를 쓰는 기기를 주인으로 맞춰 학생이 고치고 뺄 수 있게 */
+function fixOwners() {
+  if (!T.items || !T.claim) return;
+  var up = {};
+  Object.keys(T.items).forEach(function (id) { var it = T.items[id], u = T.claim[it.no]; if (u && it.uid !== u) up[id + '/uid'] = u; });
+  if (Object.keys(up).length) FB.update('classes/' + T.c + '/xitems', up).catch(function () {});
 }
 function badge(t, n, hot) { var b = $('b_' + t); if (!b) return; b.textContent = n; b.classList.toggle('hidden', !n); b.classList.toggle('hot', !!hot); }
 function render() {
@@ -368,7 +379,7 @@ function modalT(html, wire) {
 
 /* 설정·주소 */
 function renderSet(p) {
-  var m = T.meta || {}, L = m.lim || {};
+  var m = T.meta || {}, L = m.xlim || (typeof m.lim === 'object' && m.lim) || {};
   var stu = pageURL('index.html', { c: T.c }), tv = pageURL('tree.html', { c: T.c });
   var par = pageURL('tree.html', { c: T.c, view: 1 }), parNo = pageURL('tree.html', { c: T.c, view: 1, nm: 0 });
   p.innerHTML = '<div id="rcBox"></div><div class="grid2">' +
@@ -393,7 +404,7 @@ function renderSet(p) {
     '<h3 class="danger">학급 지우기</h3><p class="muted small">명단·작품·편지가 모두 지워져요. 되돌릴 수 없어요.</p><button class="btn ghost sm" id="del">이 학급 지우기</button></section></div>';
   try { new QRCode($('qr'), { text: stu, width: 150, height: 150, correctLevel: QRCode.CorrectLevel.M }); } catch (e) {}
   p.querySelectorAll('[data-tog]').forEach(function (i) { i.onchange = function () { FB.set('classes/' + T.c + '/meta/' + i.dataset.tog, i.checked); }; });
-  p.querySelectorAll('[data-lim]').forEach(function (i) { i.onchange = function () { var v = Math.max(0, Math.min(9, Number(i.value) || 0)); FB.set('classes/' + T.c + '/meta/lim/' + i.dataset.lim, v); }; });
+  p.querySelectorAll('[data-lim]').forEach(function (i) { i.onchange = function () { var v = Math.max(0, Math.min(9, Number(i.value) || 0)); FB.set('classes/' + T.c + '/meta/xlim/' + i.dataset.lim, v); }; });
   $('cpS').onclick = function () { navigator.clipboard.writeText(stu).then(function () { toast('학생 주소를 복사했어요.'); }); };
   $('cpT').onclick = function () { navigator.clipboard.writeText(tv).then(function () { toast('TV 주소를 복사했어요.'); }); };
   $('caseZip').onclick = function () {

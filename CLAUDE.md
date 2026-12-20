@@ -162,4 +162,5 @@ GitHub Pages: Settings → Pages → `main` / `(root)`.
 - 크리스마스 데이터 경로: `classes/{c}/xitems`(원래 xmas-tree 의 items — 시즌트리 items 와 겹치지 않게 이름을 바꿈) · `letters` · `sent` · `deliv` · `mailbox` · `reports`. 규칙은 database.rules.json 에 함께 있다(r20261220a).
 - `meta.open`·`meta.locked` 는 계절 나무와 크리스마스가 함께 쓴다(올리기 닫으면 둘 다 닫힘).
 - 시험: `tools/xmas/e2e.py` (가짜 Firebase `tools/xmas/fakefb.js` — xitems 규칙 흉내 포함) → 마지막 줄 `ERRORS: []`.
-- 옛 xmas-tree 데이터 옮기기: `tools/xmas/migrate.py 내보내기.json [학급코드]` → out/ 에 크리스마스 부분만 담은 JSON. 시즌트리에 같은 학급이 없으면 `classList/{코드}` 도 함께 만든다. 학생 기기 uid 는 프로젝트마다 달라 옮길 수 없음(학생은 번호를 다시 고르면 됨).
+- 📥 **예전 트리 옮기기**(2026-12-20, `xmas/js/import.js` `XIMP`): 크리스마스 선생님 화면 학급 목록의 [파일 고르기] → xmas-tree Firebase 내보내기 JSON → 학급마다 '새 학급(코드 그대로) / 기존 학급 / 안 옮김' → 명단(빈 학급만)·학생 비밀번호(claim 없는 번호, 이름 같을 때)·작품(items→xitems)·편지·보낸 편지·선물 배달·봉투·신고를 25개씩 나눠 씀(묶음이 거절되면 한 줄씩). 명단을 먼저 다 쓴 뒤 작품(규칙 root 는 쓰기 전 값). 옮긴 학급은 `meta/xmig` → 학생 비밀번호 창에 '예전 번호를 두 번' 안내(처음 정하기 길에서 keys 가 이미 있으면 claim 으로 들어감). 학생이 번호를 잡으면 선생님 화면이 그 번호 작품의 uid 를 맞춤(`fixOwners`). 크리스마스 개수 제한은 `meta.xlim`(계절 나무 `meta.lim` 숫자와 따로 — 전에는 크리스마스 설정이 lim 을 객체로 덮었다).
+- 옛 xmas-tree 데이터 옮기기(콘솔용, 예전 방법): `tools/xmas/migrate.py 내보내기.json [학급코드]` → out/ 에 크리스마스 부분만 담은 JSON. 시즌트리에 같은 학급이 없으면 `classList/{코드}` 도 함께 만든다. 학생 기기 uid 는 프로젝트마다 달라 옮길 수 없음(학생은 번호를 다시 고르면 됨).
