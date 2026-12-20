@@ -37,6 +37,8 @@ function pageURL(page, params) {
   var s = p.toString();
   return baseURL() + page + (s ? '?' + s : '');
 }
+/** 🎄 크리스마스 모듈(xmas/) 주소 — 겨울에 시즌트리 안에서 연다 (2026-12-20 xmas-tree 흡수) */
+function xmasURL(page, c) { return pageURL('xmas/' + page, c ? { c: c } : {}); }
 function timeAgo(t) {
   var d = Math.max(0, (Date.now() - (t || 0)) / 1000);
   if (d < 60) return '방금';
@@ -93,10 +95,10 @@ var SFX = (function () {
  * ──────────────────────────────────────────────────────────── */
 var SEASON_KEYS = ['spring', 'summer', 'autumn', 'winter'];
 var SEASONS = {
-  spring: { key: 'spring', name: '봄', ico: '🌸', orn: '꽃', acc: '#F48FB1', dark: '#D81B60', rim: '#F06292', plate: '#D81B60', bg: '#FDEFF5' },
-  summer: { key: 'summer', name: '여름', ico: '🌳', orn: '열매', acc: '#43A047', dark: '#2E7D32', rim: '#C62828', plate: '#2E7D32', bg: '#E8F6FF' },
-  autumn: { key: 'autumn', name: '가을', ico: '🍁', orn: '단풍잎', acc: '#E65100', dark: '#BF360C', rim: '#8D2B0B', plate: '#BF360C', bg: '#FFF1DE' },
-  winter: { key: 'winter', name: '겨울', ico: '🎄', orn: '장식 구슬', acc: '#FFB300', dark: '#1A237E', rim: '#FFC107', plate: '#1A237E', bg: '#E8EAF6' }
+  spring: { key: 'spring', name: '봄', ico: '🌸', orn: '작품', acc: '#F48FB1', dark: '#D81B60', rim: '#F06292', plate: '#D81B60', bg: '#FDEFF5' },
+  summer: { key: 'summer', name: '여름', ico: '🌳', orn: '작품', acc: '#43A047', dark: '#2E7D32', rim: '#C62828', plate: '#2E7D32', bg: '#E8F6FF' },
+  autumn: { key: 'autumn', name: '가을', ico: '🍁', orn: '작품', acc: '#E65100', dark: '#BF360C', rim: '#8D2B0B', plate: '#BF360C', bg: '#FFF1DE' },
+  winter: { key: 'winter', name: '겨울', ico: '🎄', orn: '작품', acc: '#FFB300', dark: '#1A237E', rim: '#FFC107', plate: '#1A237E', bg: '#E8EAF6' }
 };
 var LIM_DEFAULT = 6;   // 계절마다 한 학생이 걸 수 있는 개수(교사가 바꿈)
 var HLIM_DEFAULT = 12; // 🏠 내 집 미술관에 걸 수 있는 작품 수(벽 세 면 × 4, 교사가 바꿈)
@@ -213,42 +215,23 @@ function shrinkPhoto(file) {
 }
 
 /* ────────────────────────────────────────────────────────────
- *  🖼️ 계절 모양 오너먼트 — 사진을 계절 모양으로 오리고 테두리·장식을 그린다
- *   봄 다섯 잎 꽃 · 여름 사과(꼭지·잎) · 가을 단풍잎 · 겨울 장식 구슬(금 고리)
+ *  🖼️ 오너먼트 — 2026-12-20부터 모양 틀 없이 그림 원래 모양 그대로 건다
  * ──────────────────────────────────────────────────────────── */
-var MAPLE = [.5, 0, .58, .18, .68, .12, .66, .32, .86, .2, .82, .38, 1, .42, .84, .56, .9, .68, .66, .64, .62, .82, .53, .72, .53, .98, .47, .98, .47, .72, .38, .82, .34, .64, .1, .68, .16, .56, 0, .42, .18, .38, .14, .2, .34, .32, .32, .12, .42, .18];
-function shapePath(x, s, S) {
-  x.beginPath();
-  if (s === 'spring') {
-    for (var k = 0; k < 5; k++) { var a = -Math.PI / 2 + k * 2 * Math.PI / 5, cx = S * (.5 + .26 * Math.cos(a)), cy = S * (.5 + .26 * Math.sin(a)); x.moveTo(cx + S * .25, cy); x.arc(cx, cy, S * .25, 0, 7); }
-    x.moveTo(S * .8, S * .5); x.arc(S * .5, S * .5, S * .3, 0, 7);
-  } else if (s === 'summer') {
-    x.moveTo(.5 * S, .2 * S); x.bezierCurveTo(.62 * S, .08 * S, .98 * S, .1 * S, .98 * S, .5 * S); x.bezierCurveTo(.98 * S, .82 * S, .74 * S, S, .5 * S, .94 * S);
-    x.bezierCurveTo(.26 * S, S, .02 * S, .82 * S, .02 * S, .5 * S); x.bezierCurveTo(.02 * S, .1 * S, .38 * S, .08 * S, .5 * S, .2 * S);
-  } else if (s === 'autumn') {
-    for (var i = 0; i < MAPLE.length; i += 2) { if (i) x.lineTo(MAPLE[i] * S, MAPLE[i + 1] * S); else x.moveTo(MAPLE[i] * S, MAPLE[i + 1] * S); }
-  } else x.arc(S * .5, S * .55, S * .43, 0, 7);
-  x.closePath();
-}
 /**
  * 오너먼트 그림(캔버스 284×284). img 가 없으면 계절 색 바탕 + 물음표(불러오는 중)
  * 3D Sprite 그림, 2D 나무, 교사 목록이 모두 이것을 쓴다
  */
 function ornCanvas(s, img) {
+  // 2026-12-20: 계절 모양 틀(꽃·열매·단풍잎·구슬)을 없애고 그림을 원래 모양 그대로 건다(비율 유지, 투명 배경 그대로)
   var S = 256, P = 14, c = document.createElement('canvas'); c.width = c.height = S + P * 2;
   var x = c.getContext('2d'), Z = SEASONS[s] || SEASONS.spring;
-  x.save(); x.translate(P - 8, P - 8); x.scale((S + 16) / S, (S + 16) / S); shapePath(x, s, S); x.fillStyle = Z.rim; x.fill(); x.restore();
-  x.save(); x.translate(P, P); shapePath(x, s, S); x.clip();
-  if (img) x.drawImage(img, 0, 0, S, S); else { x.fillStyle = Z.bg; x.fillRect(0, 0, S, S); }
-  x.restore();
-  x.save(); x.translate(P, P);
-  if (s === 'spring') { x.fillStyle = '#FFF59D'; x.strokeStyle = '#F06292'; x.lineWidth = 4; x.beginPath(); x.arc(S * .5, S * .5, S * .07, 0, 7); x.globalAlpha = .9; x.fill(); x.stroke(); }
-  if (s === 'summer') { x.strokeStyle = '#5D4037'; x.lineWidth = 9; x.beginPath(); x.moveTo(S * .5, S * .2); x.quadraticCurveTo(S * .52, S * .06, S * .58, S * .02); x.stroke(); x.fillStyle = '#7CB342'; x.beginPath(); x.ellipse(S * .7, S * .07, S * .13, S * .05, -.4, 0, 7); x.fill(); }
-  if (s === 'winter') {
-    x.fillStyle = '#FFC107'; x.fillRect(S * .42, S * .06, S * .16, S * .09); x.strokeStyle = '#FFC107'; x.lineWidth = 6; x.beginPath(); x.arc(S * .5, S * .03, S * .05, 0, 7); x.stroke();
-    x.fillStyle = 'rgba(255,255,255,.4)'; x.beginPath(); x.ellipse(S * .34, S * .36, S * .09, S * .05, -.7, 0, 7); x.fill();
+  if (img) {
+    var w = img.naturalWidth || img.width || S, h = img.naturalHeight || img.height || S, k = Math.min(S / w, S / h);
+    var dw = w * k, dh = h * k;
+    x.drawImage(img, P + (S - dw) / 2, P + (S - dh) / 2, dw, dh);
+  } else {
+    x.fillStyle = Z.bg; x.beginPath(); x.arc(P + S / 2, P + S / 2, S * .4, 0, 7); x.fill();
   }
-  x.restore();
   return c;
 }
 /** 썸네일 dataURL → 오너먼트 그림 dataURL (교사 목록·2D 나무용, 한 번 만든 것은 기억) */

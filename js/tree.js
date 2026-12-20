@@ -89,15 +89,16 @@ function pickArt(no, id) {
 function renderTabs() {
   var list = SEASON_KEYS.filter(function (s) { return s === V.cur || itemOrder(V.items[s] || {}).length; });
   var box = $('tabs');
-  if (list.length < 2) { box.innerHTML = ''; return; }
-  box.innerHTML = list.map(function (s) { return '<button data-s="' + s + '"' + (s === V.view ? ' class="on"' : '') + '>' + SEASONS[s].ico + ' ' + SEASONS[s].name + '</button>'; }).join('');
+  var xm = V.cur === 'winter' ? '<a class="xmlink" href="' + esc(xmasURL('tree.html', V.c)) + '">🎄 크리스마스 광장</a>' : '';
+  if (list.length < 2) { box.innerHTML = xm; return; }
+  box.innerHTML = list.map(function (s) { return '<button data-s="' + s + '"' + (s === V.view ? ' class="on"' : '') + '>' + SEASONS[s].ico + ' ' + SEASONS[s].name + '</button>'; }).join('') + xm;
   box.querySelectorAll('[data-s]').forEach(function (b) { b.onclick = function () { V.view = b.dataset.s; draw(false); }; });
 }
 function who(it) { return whoLabel(it, MASK); }
 /** 새 사진: 배너 + 종소리 + 카메라가 그쪽으로 */
 function celebrate(id) {
   var it = (V.items[V.view] || {})[id]; if (!it) return;
-  var b = $('banner'); b.textContent = SEASONS[V.view].ico + ' ' + who(it) + ' — 새 ' + SEASONS[V.view].orn + '이(가) 걸렸어요!';
+  var b = $('banner'); b.textContent = SEASONS[V.view].ico + ' ' + who(it) + ' — 새 작품이 걸렸어요!';
   b.classList.add('show'); clearTimeout(b._t); b._t = setTimeout(function () { b.classList.remove('show'); }, 4200);
   SFX.chime();
   setTimeout(function () { if (V.t3) V.t3.focus(id); }, 900);

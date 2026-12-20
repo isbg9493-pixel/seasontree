@@ -1,0 +1,164 @@
+/* TV 트리 화면 — 화면을 가득 채우는 16:9 판 */
+body.tv{background:#0b1a2e;color:#fff;height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column}
+.tvbar{display:flex;align-items:center;gap:16px;padding:10px 18px;background:rgba(0,0,0,.25);flex:none}
+.tvbar h1{margin:0;font-size:24px;color:#ffe9a8;white-space:nowrap}
+.count{font-size:18px;font-weight:700;opacity:.9}
+.lock{background:#fff3;padding:4px 12px;border-radius:99px;font-weight:800}
+.tools{margin-left:auto;display:flex;gap:8px;flex:none}
+.tb{background:#ffffff1c;color:#fff;padding:8px 12px;min-height:44px;font-size:clamp(15px,1.2vw,22px);border-radius:10px}
+.tb.on{background:#f2c14e;color:#3a2600}
+.stagewrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;padding:8px}
+.stagewrap .board{height:100%;width:auto;max-width:100%;aspect-ratio:16/9;border-radius:14px}
+@supports not (aspect-ratio:16/9){.stagewrap .board{width:100%;height:auto}}
+.board:not(.names) .tag{display:none}
+#snow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:30}
+.fxl{position:absolute;inset:0;pointer-events:none;z-index:40}
+.it-card{cursor:zoom-in}
+/* 새 작품이 걸릴 때 */
+.arrive-orn{animation:drop 1.4s cubic-bezier(.3,1.25,.5,1) both}
+@keyframes drop{0%{transform:translate(-50%,-60cqw) rotate(-25deg);opacity:0}55%{opacity:1}75%{transform:translate(-50%,-6%) rotate(14deg)}88%{transform:translate(-50%,-6%) rotate(-7deg)}100%{transform:translate(-50%,-6%) rotate(0)}}
+.arrive-gift{animation:gdrop 1.2s cubic-bezier(.3,1.4,.5,1) both}
+@keyframes gdrop{0%{transform:translate(-50%,-260%) scale(.6);opacity:0}70%{transform:translate(-50%,-100%) scale(1.08,.92);opacity:1}100%{transform:translate(-50%,-100%) scale(1)}}
+.arrive-card{animation:fly 1.2s ease both}
+@keyframes fly{0%{transform:translate(-50%,-50%) translateX(60cqw) rotate(30deg);opacity:0}100%{transform:translate(-50%,-50%);opacity:1}}
+.arrive-stk{animation:spin 1s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes spin{0%{transform:translate(-50%,-50%) scale(0) rotate(-180deg)}100%{transform:translate(-50%,-50%) scale(1)}}
+.arrive{z-index:25}
+.arrive img{filter:drop-shadow(0 0 1.4cqw rgba(255,240,150,.95))}
+.spk{position:absolute;font-style:normal;color:#ffe58a;font-size:1.6cqw;transform:translate(-50%,-50%);animation:spk 1.4s ease-out forwards;text-shadow:0 0 .8cqw #fff5c0}
+@keyframes spk{0%{opacity:1;transform:translate(-50%,-50%) scale(.4)}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1.2)}}
+.banner{position:absolute;left:50%;top:18px;transform:translate(-50%,-150%);background:rgba(200,16,46,.92);color:#fff;font-size:26px;padding:12px 26px;border-radius:99px;box-shadow:0 8px 30px rgba(0,0,0,.35);z-index:60;white-space:nowrap;opacity:0}
+.banner.show{animation:ban 3.2s ease both}
+@keyframes ban{0%{transform:translate(-50%,-150%);opacity:0}12%,80%{transform:translate(-50%,0);opacity:1}100%{transform:translate(-50%,-150%);opacity:0}}
+.join{position:absolute;right:22px;bottom:22px;background:#fff;color:var(--ink);border-radius:16px;padding:12px;text-align:center;display:flex;flex-direction:column;gap:4px;align-items:center;z-index:50;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.join b{font-size:18px;color:var(--red)}
+.join small{color:var(--ink);font-size:clamp(16px,1.3vw,24px);font-weight:700}
+.bigcard{max-width:min(720px,90vw);padding:40px 48px;border-radius:20px;color:#2a2a2a;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.bigcard p{font-size:40px;line-height:1.5;margin:0 0 20px;word-break:keep-all}
+.bigcard b{display:block;text-align:right;font-size:28px;color:var(--red2)}
+.modal{align-items:center}
+/* 🗺 마을 지도 */
+.vmapb .plaza{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:22cqw;text-align:center;z-index:2}
+.vmapb .plaza img{width:100%;height:auto;display:block;filter:drop-shadow(0 0 2cqw rgba(255,230,140,.45))}
+.vmapb .plaza b{display:inline-block;margin-top:-1cqw;background:var(--red);color:#fff;font-size:1.6cqw;padding:.3cqw 1.2cqw;border-radius:99px}
+.mh{position:absolute;transform:translate(-50%,-50%);width:7.2cqw;text-align:center;z-index:3}
+.mh .house{width:100%;height:auto;display:block;filter:drop-shadow(0 .3cqw .5cqw rgba(0,0,0,.35))}
+.mh b{display:block;font-size:1.1cqw;color:#fff;text-shadow:0 .1cqw .3cqw #000;white-space:nowrap}
+.mh small{display:inline-block;font-size:.9cqw;background:rgba(255,255,255,.9);color:var(--ink);border-radius:99px;padding:.05cqw .6cqw;white-space:nowrap}
+.mh.bounce{animation:hb 1.2s ease 2}
+@keyframes hb{0%,100%{transform:translate(-50%,-50%)}30%{transform:translate(-50%,-80%) scale(1.15)}60%{transform:translate(-50%,-50%) scale(.95)}}
+/* 🧊 3D 광장 */
+.p3{position:absolute;inset:8px;border-radius:14px;overflow:hidden;background:#0b1a2e}
+.p3 canvas.plaza3d{display:block;width:100%;height:100%;touch-action:none}
+
+/* 💌 3D 광장 카드 벽 — 화면 양옆에 겹치지 않게 세로로 줄 세움 (--cwn: 한쪽 카드 수) */
+.cardwall{position:absolute;inset:0;pointer-events:none;z-index:2}
+.cardwall .cw{position:absolute;top:2%;bottom:2%;width:15%;display:flex;flex-direction:column;gap:1%;justify-content:center}
+.cardwall .cw-l{left:1%}.cardwall .cw-r{right:1%}
+.cwc{pointer-events:auto;border:0;border-radius:10px;padding:.5vw .6vw;text-align:left;box-shadow:0 4px 12px rgba(0,0,0,.35);max-height:calc((100% - var(--cwn) * 1%) / var(--cwn));overflow:hidden;cursor:zoom-in;font-family:inherit;opacity:.94}
+.cwc:nth-child(odd){transform:rotate(-1.2deg)}.cwc:nth-child(even){transform:rotate(1.2deg)}
+.cwc p{margin:0;font-size:clamp(10px,calc(5.2vh / var(--cwn) + .35vw),22px);line-height:1.3;color:#2a2a2a;word-break:break-all;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.cwc b{display:block;text-align:right;font-size:clamp(9px,calc(4vh / var(--cwn) + .3vw),18px);color:#b3261e;margin-top:2px}
+
+/* 👪 감상 페이지 */
+body.viewmode .tvbar #title{white-space:nowrap}
+
+/* ═══════════ 📱 휴대폰에서 볼 때 ═══════════
+   (교사가 휴대폰으로 TV 화면을 열어 확인할 때) 위 막대는 얇게·버튼은 그림만, 트리 화면을 최대한 넓게 */
+@media (max-width:760px),(max-height:500px){
+  .tvbar{gap:8px;padding:6px max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left));padding-top:max(6px,env(safe-area-inset-top))}
+  .tvbar h1{font-size:17px;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .count{font-size:clamp(13px,0.948vw,18px);white-space:nowrap}
+  .lock{font-size:clamp(12px,0.875vw,17px);padding:3px 9px;white-space:nowrap}
+  .tools{gap:5px}
+  .tb{width:44px;height:44px;min-height:44px;padding:0;font-size:18px;display:inline-flex;align-items:center;justify-content:center}
+  .tb .bl{display:none}
+  .stagewrap{padding:4px max(4px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left))}
+  .p3{inset:4px;border-radius:10px}
+  .stagewrap .board{border-radius:10px}
+  /* 배너: 한 줄로 길게 나가면 화면 밖으로 잘림 → 두 줄까지 감싸기 */
+  .banner{top:10px;font-size:15px;padding:8px 16px;white-space:normal;text-align:center;width:max-content;max-width:92%;line-height:1.4}
+  /* 입장 QR: 작게 */
+  .join{right:10px;bottom:10px;padding:8px;border-radius:12px;gap:2px}
+  .join #qr img,.join #qr canvas,.join #qr>div{width:92px!important;height:92px!important}
+  .join b{font-size:clamp(13px,0.948vw,18px)}.join small{font-size:clamp(12px,0.875vw,17px)}
+  /* 크게 보기 카드 */
+  .bigcard{max-width:92vw;padding:24px 22px;border-radius:16px}
+  .bigcard p{font-size:clamp(20px,5.6vw,30px);margin-bottom:12px}
+  .bigcard b{font-size:17px}
+  /* 3D 카드 벽: 좁은 화면에선 글자를 작게 */
+  .cwc{border-radius:8px;padding:5px 6px}
+  .cwc p{font-size:clamp(12px,0.875vw,17px);-webkit-line-clamp:2}
+  .cwc b{font-size:clamp(12px,0.875vw,17px)}
+  /* 2D 마을 지도 이름표 조금 크게(너무 작아 안 보임) */
+  .mh b{font-size:1.8cqw}.mh small{font-size:1.4cqw}
+}
+/* 세로 휴대폰: 제목+버튼 한 줄, 작품 수는 아래 줄 */
+@media (max-width:600px){
+  .tvbar{flex-wrap:wrap;row-gap:2px}
+  .count{order:3;font-size:clamp(12px,0.875vw,17px);opacity:.8}
+  .lock{order:4}
+}
+/* 가로로 눕힌 휴대폰(낮은 화면): 위 막대를 더 얇게 */
+@media (max-height:500px){
+  .tvbar{padding-top:max(3px,env(safe-area-inset-top));padding-bottom:3px}
+  .tvbar h1{font-size:15px}
+  .tb{width:34px;height:34px;font-size:16px}
+}
+/* 세로 화면에서 2D 판: 높이를 꽉 채우면 16:9가 깨짐 → 너비 기준으로 */
+@media (orientation:portrait){
+  .stagewrap .board{width:100%;height:auto;max-height:100%}
+}
+/* 세로 화면 3D 카드 벽: 양옆 기둥(너무 좁음) 대신 아래쪽 한 줄로 옆으로 밀어 보기 */
+@media (orientation:portrait) and (max-width:760px){
+  .cardwall{top:auto;bottom:0;height:auto;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding:20px 8px 8px;pointer-events:auto;
+    background:linear-gradient(180deg,transparent,rgba(5,15,30,.7) 40%);scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+  .cardwall::-webkit-scrollbar{display:none}
+  .cardwall .cw{position:static;width:auto;flex-direction:row;gap:6px;flex:none}
+  .cwc{flex:none;width:120px;max-height:none;height:62px}
+  .cwc p{font-size:clamp(12px,0.875vw,17px)}
+  .join{bottom:96px}   /* 아래 카드 줄을 가리지 않게 */
+}
+
+/* ═══════════ 🔍 확대 버튼 · 🚶 둘러보기(1인칭) 화면 위 버튼 ═══════════ */
+.thud{position:absolute;inset:0;pointer-events:none;z-index:5;font-family:inherit}
+.thud button{pointer-events:auto;font-family:inherit}
+.thud .hidden{display:none!important}
+.tzoom{position:absolute;right:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
+.tzoom button{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:26px;line-height:1;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1.5px solid rgba(255,255,255,.35);touch-action:none}
+/* 카드 벽(오른쪽)과 겹치지 않게: 카드가 있을 땐 카드 벽 안쪽으로 */
+.p3:has(.cardwall:not(.hidden)) .tzoom{right:17%}
+body.walking .tzoom{top:auto;bottom:120px;transform:none}
+body.walking .join{display:none}
+.twalk{position:absolute;inset:0}
+.twtop{position:absolute;left:12px;top:12px;display:flex;gap:8px;align-items:center}
+.twwhere{background:rgba(0,0,0,.45);color:#ffe9a8;padding:7px 14px;border-radius:99px;font-size:16px;white-space:nowrap}
+.twexit{background:#fff;color:var(--green);padding:8px 14px;border-radius:99px;font-size:15px}
+.twjoy{position:absolute;left:22px;bottom:22px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.4);pointer-events:auto;touch-action:none}
+.twknob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.twfly{position:absolute;right:16px;bottom:16px;display:flex;flex-direction:column;gap:10px}
+.twfly button{width:62px;height:62px;border-radius:18px;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.45);color:#fff;font-size:24px;touch-action:none;user-select:none;-webkit-user-select:none}
+.twfly button:active{background:rgba(242,193,78,.7)}
+.twprompt{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);background:var(--red);color:#fff;font-size:18px;padding:12px 22px;border-radius:99px;box-shadow:0 6px 20px rgba(0,0,0,.35);white-space:nowrap}
+.twhint{position:absolute;left:50%;top:60px;transform:translateX(-50%);max-width:min(560px,86%);margin:0;background:rgba(0,0,0,.55);color:#fff;padding:9px 16px;border-radius:12px;font-size:15px;line-height:1.5;text-align:center;opacity:0;transition:opacity .4s}
+.twhint.show{opacity:1}
+/* 작품 크게 보기 (둘러보기에서 누를 때) */
+.bigart{max-width:min(520px,90vw);padding:18px;border-radius:20px;display:flex;flex-direction:column;align-items:center;gap:12px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.bigart img{max-width:100%;max-height:60vh;display:block}
+.bigart b{background:#fff;color:var(--green);padding:6px 16px;border-radius:99px;font-size:20px}
+.bigemo{font-size:180px;line-height:1}
+@media (max-width:760px),(max-height:500px){
+  .tzoom{right:8px;gap:6px}.tzoom button{width:38px;height:38px;font-size:22px}
+  .p3:has(.cardwall:not(.hidden)) .tzoom{right:8px}
+  .twjoy{left:12px;bottom:12px;width:108px;height:108px}.twknob{width:46px;height:46px;margin:-23px 0 0 -23px}
+  .twfly{right:10px;bottom:10px;gap:8px}.twfly button{width:52px;height:52px;font-size:20px}
+  body.walking .tzoom{bottom:128px}
+  .twprompt{bottom:130px;font-size:15px;padding:10px 16px}
+  .twwhere{font-size:clamp(13px,0.948vw,18px);padding:5px 10px}.twexit{font-size:clamp(13px,0.948vw,18px);padding:6px 10px}
+  .twhint{top:48px;font-size:clamp(13px,0.948vw,18px)}
+  .bigemo{font-size:120px}
+}
+/* 세로 휴대폰: 아래 카드 줄 위로 확대 버튼 */
+@media (orientation:portrait) and (max-width:760px){
+  .tzoom{top:auto;bottom:100px;transform:none}
+}

@@ -13,7 +13,7 @@ var main = function () { return $('main'); };
 
 /* 🛡️ 보안 규칙 도우미 (js/rules-card.js): 최신인지 확인 + 규칙 복사 + Firebase 규칙 화면 바로가기.
    규칙을 바꾸면 RULES_VER 와 database.rules.json 의 _rv 를 함께 올린다 */
-var RULES_VER = 'r20261214a';
+var RULES_VER = 'r20261220a';
 function rulesCard(el) { if (window.RulesCard && window.FB) RulesCard.mount({ ver: RULES_VER, projectId: FB.projectId, dbURL: FB.dbURL, card: el || null, get: function (p) { return FB.get(p); } }); }
 fbReady.then(function () { rulesCard(null); boot(); }, fbFail);
 
@@ -73,7 +73,7 @@ function makeClass() {
 function stop() { T.offs.forEach(function (f) { try { f(); } catch (e) {} }); T.offs = []; }
 function openClass(c) {
   stop(); T.c = c;
-  main().innerHTML = '<header class="thead"><button class="btn ghost sm" id="back">← 학급 목록</button><h1 id="ctitle"></h1><span class="sbadge" id="sb"></span></header>' +
+  main().innerHTML = '<header class="thead"><button class="btn ghost sm" id="back">← 학급 목록</button><h1 id="ctitle"></h1><span class="sbadge" id="sb"></span><a class="btn ghost sm" href="' + esc(xmasURL('teacher.html', c)) + '">🎄 크리스마스</a></header>' +
     '<nav class="ttabs">' +
     [['roster', '👥 명단·비밀번호'], ['items', '🖼️ 사진 관리'], ['set', '⚙️ 계절·설정']].map(function (t) {
       return '<button data-t="' + t[0] + '"' + (T.tab === t[0] ? ' class="on"' : '') + '>' + t[1] + '<span class="badge hidden" id="b_' + t[0] + '"></span></button>';

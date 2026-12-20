@@ -291,7 +291,7 @@ function pick(id) {
 /* ───────── 🏠 마을 · 집 미술관 · 🖼️ 광장 갤러리 ───────── */
 function renderVillage() { if (S.t3 && S.t3.setVillage) S.t3.setVillage(S.roster, S.home, { me: S.me }); }
 function visitBtns() {
-  return '<span class="visit"><button class="btn ghost" id="vMy">🏠 내 집 미술관</button><button class="btn ghost" id="vPlaza">🖼️ 광장 갤러리 <small>' + plazaWorks(S.home).length + '</small></button><button class="btn ghost" id="vFriends">🏘️ 친구 집 구경</button></span>';
+  return '<span class="visit">' + (S.cur === 'winter' ? '<a class="btn ghost" href="' + esc(xmasURL('index.html', S.c)) + '">🎄 크리스마스 마을</a>' : '') + '<button class="btn ghost" id="vMy">🏠 내 집 미술관</button><button class="btn ghost" id="vPlaza">🖼️ 광장 갤러리 <small>' + plazaWorks(S.home).length + '</small></button><button class="btn ghost" id="vFriends">🏘️ 친구 집 구경</button></span>';
 }
 function wireVisit() {
   if ($('vMy')) $('vMy').onclick = function () { goHouse(S.me); };
@@ -422,7 +422,7 @@ function compose(k) {
       got = r;
       return loadImage(r.th).then(function (im) {
         var c = $('pc'); if (!c) return; var x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.drawImage(ornCanvas(s, im), 0, 0);
-        $('pinfo').innerHTML = Z.orn + ' 모양으로 걸려요.<br><small class="muted">저장 크기 약 ' + Math.round((r.big.length + r.th.length) * 0.75 / 1024) + 'KB</small>';
+        $('pinfo').innerHTML = '그림 모양 그대로 걸려요.<br><small class="muted">저장 크기 약 ' + Math.round((r.big.length + r.th.length) * 0.75 / 1024) + 'KB</small>';
         $('hang').disabled = false;
       });
     }).catch(function () { got = null; $('pinfo').textContent = '이 그림은 열 수 없어요. 다른 그림을 골라 주세요.'; });
@@ -443,7 +443,7 @@ function compose(k) {
         got = { th: r.th, yt: id, w: 480, h: 360 };
         return loadImage(r.th).then(function (im) {
           var c = $('pc'); if (!c) return; var x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.drawImage(ornCanvas(s, im), 0, 0);
-          $('pinfo').innerHTML = '🎬 영상이 ' + Z.orn + ' 모양으로 걸려요.<br><small class="muted">누르면 크게 재생돼요' + (r.ok ? '' : ' (영상 그림을 못 받아 빨간 카드로 걸려요)') + '</small>';
+          $('pinfo').innerHTML = '🎬 영상이 나무에 걸려요.<br><small class="muted">누르면 크게 재생돼요' + (r.ok ? '' : ' (영상 그림을 못 받아 빨간 카드로 걸려요)') + '</small>';
           $('hang').disabled = false;
         });
       });

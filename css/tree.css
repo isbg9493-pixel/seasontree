@@ -8,7 +8,7 @@ body.tv{margin:0;height:100vh;overflow:hidden;background:#111}
 .tvhead .sbadge{font-size:clamp(15px,1.4vw,22px);padding:6px 14px}
 .tvhead .cnt{background:rgba(255,255,255,.88);border-radius:99px;padding:6px 12px;font-weight:800;font-size:clamp(13px,1.1vw,18px)}
 .tvtabs{position:fixed;left:18px;top:clamp(62px,6vw,90px);display:flex;gap:8px}
-.tvtabs button{background:rgba(255,255,255,.85);padding:7px 12px;font-size:15px}
+.tvtabs button,.tvtabs .xmlink{background:rgba(255,255,255,.85);padding:7px 12px;font-size:15px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:700}
 .tvtabs button.on{background:var(--acc);color:#fff}
 .qr{position:fixed;right:16px;top:14px;background:#fff;border-radius:16px;padding:10px 10px 8px;display:flex;flex-direction:column;align-items:center;gap:4px;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer}
 .qr b{font-size:15px}.qr span{font-size:13px;color:var(--sub);font-weight:700}

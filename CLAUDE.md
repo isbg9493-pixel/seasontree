@@ -1,7 +1,7 @@
 # CLAUDE.md — 사계절 우리 반 나무 (seasontree · Firebase + GitHub Pages)
 
 한 그루 **'우리 반 나무'가 1년 동안 계절 따라 옷을 갈아입는** 학급 디지털 앨범·갤러리 웹앱.
-학생이 사진·그림(키노트 PNG)을 올리면 그 계절 모양의 오너먼트(꽃잎·열매·단풍잎·장식 구슬)로 교실 TV 나무에 실시간으로 걸린다.
+학생이 사진·그림(키노트 PNG)을 올리면 모양 틀 없이 그림 원래 모양 그대로(2026-12-20부터) 교실 TV 나무에 실시간으로 걸린다.
 지난 계절은 지워지지 않고 **계절 탭**으로 남아, 학년말에 사계절을 한 권으로 묶은 **우리 반 앨범북**이 된다.
 
 - 형제 앱: `xmas-tree`(2026-12 크리스마스 한 달 프로젝트, **그대로 둔다**). 로그인·규칙·그림 손질·TV 화면 방식은 거기서 검증된 것을 가져온다.
@@ -154,3 +154,12 @@ GitHub Pages: Settings → Pages → `main` / `(root)`.
 - 학생 화면에서 확대 막기(user-scalable=no, maximum-scale=1) 금지. 꼭 막아야 하면 이유를 이 파일에 적는다.
 - 본문 글씨 16px 이상, 보조 글씨도 12px 이상(가능하면 13px).
 - 교실 TV 화면 글씨는 clamp()로 화면 크기에 맞춰 키운다.
+
+## 🎄 크리스마스 모듈 `xmas/` (2026-12-20, 저장소 xmas-tree 흡수)
+- 겨울이면 학생 화면(🎄 크리스마스 마을)·선생님 화면 머리(🎄 크리스마스)·TV 계절 탭(🎄 크리스마스 광장)에서 `xmas/` 로 넘어간다(`xmasURL(page, c)` common.js).
+- 옮겨 온 기능: 3D 마을·1인칭 걷기(plaza3d·world3d), 비밀 편지·우편함, 선물 PDF·수업사례 묶음(giftpdf), 카드·스티커. 화면 파일은 `xmas/*.html`, `xmas/js/*`, `xmas/css/*`.
+- **같은 Firebase·같은 학급**: 연결(`../js/fb.js`·`../js/config.js`), 새 버전 알림(`../js/appkit.js`), 규칙 카드(`../js/rules-card.js`), vendor(`../vendor/`)는 시즌트리 것을 쓴다. 학생 명단·비밀번호(roster·keys·claim)·선생님 PIN(secret·hosts)도 함께 쓴다 → 학생은 한 번만 비밀번호를 정한다.
+- 크리스마스 데이터 경로: `classes/{c}/xitems`(원래 xmas-tree 의 items — 시즌트리 items 와 겹치지 않게 이름을 바꿈) · `letters` · `sent` · `deliv` · `mailbox` · `reports`. 규칙은 database.rules.json 에 함께 있다(r20261220a).
+- `meta.open`·`meta.locked` 는 계절 나무와 크리스마스가 함께 쓴다(올리기 닫으면 둘 다 닫힘).
+- 시험: `tools/xmas/e2e.py` (가짜 Firebase `tools/xmas/fakefb.js` — xitems 규칙 흉내 포함) → 마지막 줄 `ERRORS: []`.
+- 옛 xmas-tree 데이터 옮기기: `tools/xmas/migrate.py 내보내기.json [학급코드]` → out/ 에 크리스마스 부분만 담은 JSON. 시즌트리에 같은 학급이 없으면 `classList/{코드}` 도 함께 만든다. 학생 기기 uid 는 프로젝트마다 달라 옮길 수 없음(학생은 번호를 다시 고르면 됨).
