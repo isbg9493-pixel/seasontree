@@ -73,7 +73,9 @@ function makeClass() {
 function stop() { T.offs.forEach(function (f) { try { f(); } catch (e) {} }); T.offs = []; }
 function openClass(c) {
   stop(); T.c = c;
-  main().innerHTML = '<header class="thead"><button class="btn ghost sm" id="back">← 학급 목록</button><h1 id="ctitle"></h1><span class="sbadge" id="sb"></span><a class="btn ghost sm" href="' + esc(xmasURL('teacher.html', c)) + '">🎄 크리스마스</a></header>' +
+  main().innerHTML = '<header class="thead"><button class="btn ghost sm" id="back">← 학급 목록</button><h1 id="ctitle"></h1><span class="sbadge" id="sb"></span><a class="btn ghost sm" href="' + esc(xmasURL('teacher.html', c)) + '">🎄 크리스마스</a>' +
+    /* 🏘️ 형제 앱 '크리스마스 우리 마을'(저장소 myvillage — 같은 Firebase·같은 학급). 그쪽 선생님 화면을 새 창으로 열고 지금 학급 코드를 넘긴다 */
+    '<a class="btn ghost sm" href="' + esc(location.origin + '/myvillage/teacher.html?c=' + c) + '" target="_blank" rel="noopener">🏘️ 우리 마을</a></header>' +
     '<nav class="ttabs">' +
     [['roster', '👥 명단·비밀번호'], ['items', '🖼️ 사진 관리'], ['set', '⚙️ 계절·설정']].map(function (t) {
       return '<button data-t="' + t[0] + '"' + (T.tab === t[0] ? ' class="on"' : '') + '>' + t[1] + '<span class="badge hidden" id="b_' + t[0] + '"></span></button>';
