@@ -166,3 +166,8 @@ GitHub Pages: Settings → Pages → `main` / `(root)`.
 - 🎄 **겨울 나무에 크리스마스 오너먼트도**(2026-12-20, common.js `xmasOrns`·`withXmas`): 학생·TV·선생님 화면이 `xitems` 도 듣고 오너먼트·선물(t orn|gift)을 겨울 나무 작품(id `x_`+원래 id, `xm` = 원래 id, th = img)으로 끼운다. 전에는 크리스마스 작품이 xitems 에만 있어 겨울 나무·사진 관리가 비어 보였다. 학생 '내가 건'·개수 제한에는 안 들어가고(크리스마스 화면에서 관리), 선생님 숨기기·빼기는 xitems 쪽을 고친다.
 - 🔀 **예전 코드 넘김**(`followAlias`): 옮기기를 다른 코드의 학급으로 하면 비어 있는 예전 코드 자리에 `classes/{예전}/meta = {name, alias: 새 코드}` → 계절 나무·크리스마스의 학생·TV 화면이 새 코드로 다시 연다(예전 QR 그대로 쓰기).
 - 옛 xmas-tree 데이터 옮기기(콘솔용, 예전 방법): `tools/xmas/migrate.py 내보내기.json [학급코드]` → out/ 에 크리스마스 부분만 담은 JSON. 시즌트리에 같은 학급이 없으면 `classList/{코드}` 도 함께 만든다. 학생 기기 uid 는 프로젝트마다 달라 옮길 수 없음(학생은 번호를 다시 고르면 됨).
+
+## 🔐 규칙 하나를 세 앱이 같이 씀 (2026-12-25)
+- 이 프로젝트(`seasontree-c5001`)는 사계절 나무 · 크리스마스트리(`xmas/`) · 크리스마스 우리 마을(저장소 `myvillage`, 경로 `vil`·`vart`)이 함께 쓴다 → `database.rules.json` 은 **myvillage 저장소의 것과 똑같이** 둔다(`_rv` 도 같게). 어느 쪽 규칙 카드로 붙여도 다른 앱이 막히지 않게.
+- 규칙을 고치면 두 저장소 파일을 함께 고치고 `_rv`·`RULES_VER`(js/teacher.js·xmas/js/teacher.js·myvillage)를 같이 올린다.
+- `xmas/` 규칙 카드는 `rulesUrl: '../database.rules.json'`(xmas 폴더엔 규칙 파일이 없다 — 전에는 [규칙 복사]가 못 읽었다).

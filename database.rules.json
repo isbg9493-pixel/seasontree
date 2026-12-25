@@ -146,6 +146,31 @@
             ".write": "auth != null && !data.exists() && newData.exists() && root.child('classes/' + $c + '/claim/' + newData.child('to').val()).val() === auth.uid",
             ".validate": "newData.hasChildren(['to', 'from', 'fn', 'tn', 'txt', 'at']) && newData.child('txt').isString() && newData.child('txt').val().length <= 300"
           }
+        },
+        "vil": {
+          ".read": "auth != null",
+          "$no": {
+            ".write": "auth != null && root.child('classes/' + $c + '/claim/' + $no).val() === auth.uid",
+            ".validate": "$no.matches(/^[0-9]{2}$/)",
+            "objs": {
+              "$id": {
+                ".validate": "newData.hasChildren(['t', 'x', 'z']) && newData.child('t').isString() && newData.child('t').val().length <= 12 && newData.child('x').isNumber() && newData.child('z').isNumber() && (!newData.child('a').exists() || (newData.child('a').isString() && newData.child('a').val().length <= 24))"
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "vart": {
+          ".read": "auth != null",
+          "$no": {
+            ".validate": "$no.matches(/^[0-9]{2}$/)",
+            "$id": {
+              ".write": "auth != null && root.child('classes/' + $c + '/claim/' + $no).val() === auth.uid",
+              ".validate": "!newData.exists() || (newData.hasChildren(['img', 'at']) && newData.child('img').isString() && newData.child('img').val().beginsWith('data:image/') && newData.child('img').val().length < 220000 && newData.child('at').isNumber())"
+            }
+          }
         }
       }
     },

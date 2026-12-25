@@ -14,7 +14,7 @@ var main = function () { return $('main'); };
 
 /* 🛡️ 보안 규칙 도우미 (js/rules-card.js): 최신인지 확인 + 규칙 복사 + Firebase 규칙 화면 바로가기. 규칙을 바꾸면 RULES_VER 와 database.rules.json 의 _rv 를 함께 올린다 */
 var RULES_VER = 'r20261220a';
-function rulesCard(el) { if (window.RulesCard && window.FB) RulesCard.mount({ ver: RULES_VER, projectId: FB.projectId, dbURL: FB.dbURL, card: el || null, get: function (p) { return FB.get(p); } }); }
+function rulesCard(el) { if (window.RulesCard && window.FB) RulesCard.mount({ ver: RULES_VER, projectId: FB.projectId, dbURL: FB.dbURL, card: el || null, rulesUrl: '../database.rules.json', get: function (p) { return FB.get(p); } }); }
 fbReady.then(function (fb) { rulesCard(null); return boot(fb); }, fbFail);
 
 function boot() {
